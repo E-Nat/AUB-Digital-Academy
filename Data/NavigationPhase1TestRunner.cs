@@ -104,8 +104,11 @@ public static class NavigationPhase1TestRunner
         var siteJsContent = File.ReadAllText(siteJsPath);
         AssertTrue(
             siteJsContent.Contains("const searchInput = document.getElementById('globalSearchInput');") &&
-            siteJsContent.Contains("if (searchInput)"),
-            "A-01: wwwroot/js/site.js guards #globalSearchInput lookup before attaching /Admin/Users redirect");
+            siteJsContent.Contains("if (searchInput)") &&
+            siteJsContent.Contains("dataset.searchUrl") &&
+            !siteJsContent.Contains("/Admin/Users", StringComparison.OrdinalIgnoreCase) &&
+            layoutContent.Contains("data-search-url=", StringComparison.Ordinal),
+            "A-01: wwwroot/js/site.js guards #globalSearchInput and reads data-search-url from _Layout.cshtml without hardcoding /Admin/Users");
 
         var adminAuthAttr = typeof(AdminController).GetCustomAttribute<AuthorizeAttribute>();
         var userAuthAttr = typeof(UserController).GetCustomAttribute<AuthorizeAttribute>();

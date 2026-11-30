@@ -120,8 +120,10 @@ document.addEventListener('DOMContentLoaded', function () {
             } else if (e.key === 'Enter') {
                 e.preventDefault();
                 const query = searchInput.value.trim();
-                if (query) {
-                    window.location.href = '/Admin/Users?search=' + encodeURIComponent(query);
+                const searchUrl = searchInput.dataset.searchUrl;
+                if (query && searchUrl && searchUrl.startsWith('/') && !searchUrl.startsWith('//')) {
+                    const separator = searchUrl.includes('?') ? '&' : '?';
+                    window.location.href = `${searchUrl}${separator}search=${encodeURIComponent(query)}`;
                 }
             }
         });

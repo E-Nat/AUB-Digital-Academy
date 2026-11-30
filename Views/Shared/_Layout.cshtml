@@ -215,7 +215,12 @@
                     <!-- Global Search Input with Ctrl+K shortcut -->
                     <div class="topbar-search-wrap d-none d-md-flex align-items-center">
                         <i class="bi bi-search text-muted me-2"></i>
-                        <input type="text" class="topbar-search-input" id="globalSearchInput" placeholder="Search courses, users, enrollments..." aria-label="Search records" />
+                        <input type="text"
+                               class="topbar-search-input"
+                               id="globalSearchInput"
+                               data-search-url="@Url.Action("Index", "User")"
+                               placeholder="Search courses, users, enrollments..."
+                               aria-label="Search records" />
                         <kbd class="topbar-search-kbd">Ctrl K</kbd>
                     </div>
                 }
