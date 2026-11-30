@@ -671,13 +671,58 @@
     </div>
 </div>
 
+<!-- Lesson Completion Warning Popup Modal -->
+<div class="modal fade" id="lessonCompletionWarningModal" tabindex="-1" aria-labelledby="lessonCompletionWarningModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-warning-subtle border-bottom border-warning-subtle">
+                <h5 class="modal-title fw-bold text-dark d-flex align-items-center gap-2" id="lessonCompletionWarningModalLabel">
+                    <i class="bi bi-exclamation-triangle-fill text-warning"></i>
+                    <span>Video Watch Requirement</span>
+                </h5>
+                <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-0 text-dark" id="lessonCompletionWarningMessage">
+                    Please watch at least 90% of the lesson video before marking this lesson as complete.
+                </p>
+            </div>
+            <div class="modal-footer border-top-0 pt-0">
+                <button type="button" class="btn btn-warning fw-semibold px-4" data-bs-dismiss="modal">OK</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
     <script>
+        function showLessonCompletionWarning(message) {
+            const text = (message && message.trim())
+                ? message.trim()
+                : 'Please watch at least 90% of the lesson video before marking this lesson as complete.';
+            const modalEl = document.getElementById('lessonCompletionWarningModal');
+            const msgEl = document.getElementById('lessonCompletionWarningMessage');
+            if (msgEl) {
+                msgEl.textContent = text;
+            }
+            if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+                bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            } else {
+                window.alert(text);
+            }
+        }
+
         document.getElementById('completeLessonForm')?.addEventListener('submit', async function(e) {
             e.preventDefault();
             const form = this;
             const btn = document.getElementById('btnMarkComplete');
             if (!btn || btn.disabled) return;
+
+            const originalBtnHtml = btn.innerHTML;
+            function restoreCompleteButton() {
+                btn.disabled = false;
+                btn.innerHTML = originalBtnHtml;
+            }
 
             btn.disabled = true;
             btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Saving...';
@@ -688,60 +733,68 @@
                     method: 'POST',
                     body: formData,
                     headers: {
-                        'X-Requested-With': 'XMLHttpRequest'
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json'
                     }
                 });
 
-                if (response.ok) {
-                    const data = await response.json();
-                    if (data.success) {
-                        // Replace form with Completed button
-                        const container = document.getElementById('completionActionContainer');
-                        if (container) {
-                            container.innerHTML = '<button type="button" class="btn btn-success d-inline-flex align-items-center gap-2" disabled aria-disabled="true"><i class="bi bi-check-circle-fill"></i><span>Completed</span></button>';
-                        }
+                const contentType = response.headers.get('content-type') || '';
+                const data = contentType.includes('application/json') ? await response.json() : null;
 
-                        // Add badge to header if not present
-                        if (!document.getElementById('headerCompletedBadge')) {
-                            const badge = document.createElement('span');
-                            badge.id = 'headerCompletedBadge';
-                            badge.className = 'badge bg-success text-white';
-                            badge.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Completed';
-                            document.querySelector('.card-body .d-flex.align-items-center.gap-2')?.appendChild(badge);
-                        }
-
-                        // Update progress indicators on page
-                        if (data.progressPercentage !== undefined) {
-                            document.querySelectorAll('.course-progress-pct').forEach(el => el.textContent = data.progressPercentage + '%');
-                            document.querySelectorAll('.course-progress-bar').forEach(el => {
-                                el.style.width = data.progressPercentage + '%';
-                                el.setAttribute('aria-valuenow', data.progressPercentage);
-                            });
-                            document.querySelectorAll('.course-completed-count').forEach(el => el.textContent = data.completedLessons);
-                        }
-
-                        // Update current lesson icon & badge in sidebar
-                        const currentLessonEl = document.querySelector('.player-lesson-link.current-lesson');
-                        if (currentLessonEl) {
-                            const icon = currentLessonEl.querySelector('i');
-                            if (icon) {
-                                icon.className = 'bi bi-check-circle-fill text-success fs-6 flex-shrink-0';
-                            }
-                            if (!currentLessonEl.querySelector('.badge-completed')) {
-                                const badge = document.createElement('span');
-                                badge.className = 'badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1 flex-shrink-0 badge-completed';
-                                badge.style.fontSize = '0.65rem';
-                                badge.textContent = '✓ Completed';
-                                currentLessonEl.appendChild(badge);
-                            }
-                        }
-                        return;
+                if (response.ok && data && data.success) {
+                    // Replace form with Completed button
+                    const container = document.getElementById('completionActionContainer');
+                    if (container) {
+                        container.innerHTML = '<button type="button" class="btn btn-success d-inline-flex align-items-center gap-2" disabled aria-disabled="true"><i class="bi bi-check-circle-fill"></i><span>Completed</span></button>';
                     }
+
+                    // Add badge to header if not present
+                    if (!document.getElementById('headerCompletedBadge')) {
+                        const badge = document.createElement('span');
+                        badge.id = 'headerCompletedBadge';
+                        badge.className = 'badge bg-success text-white';
+                        badge.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Completed';
+                        document.querySelector('.card-body .d-flex.align-items-center.gap-2')?.appendChild(badge);
+                    }
+
+                    // Update progress indicators on page
+                    if (data.progressPercentage !== undefined) {
+                        document.querySelectorAll('.course-progress-pct').forEach(el => el.textContent = data.progressPercentage + '%');
+                        document.querySelectorAll('.course-progress-bar').forEach(el => {
+                            el.style.width = data.progressPercentage + '%';
+                            el.setAttribute('aria-valuenow', data.progressPercentage);
+                        });
+                        document.querySelectorAll('.course-completed-count').forEach(el => el.textContent = data.completedLessons);
+                    }
+
+                    // Update current lesson icon & badge in sidebar
+                    const currentLessonEl = document.querySelector('.player-lesson-link.current-lesson');
+                    if (currentLessonEl) {
+                        const icon = currentLessonEl.querySelector('i');
+                        if (icon) {
+                            icon.className = 'bi bi-check-circle-fill text-success fs-6 flex-shrink-0';
+                        }
+                        if (!currentLessonEl.querySelector('.badge-completed')) {
+                            const badge = document.createElement('span');
+                            badge.className = 'badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1 flex-shrink-0 badge-completed';
+                            badge.style.fontSize = '0.65rem';
+                            badge.textContent = '✓ Completed';
+                            currentLessonEl.appendChild(badge);
+                        }
+                    }
+                    return;
                 }
+
+                const fallbackText = !data ? await response.text() : '';
+                restoreCompleteButton();
+                showLessonCompletionWarning((data && data.message) || fallbackText);
+                return;
             } catch (err) {
-                console.error('AJAX completion error, falling back to full post:', err);
+                console.error('AJAX completion error:', err);
+                restoreCompleteButton();
+                showLessonCompletionWarning('Could not mark lesson complete. Please watch at least 90% of the lesson video and try again.');
+                return;
             }
-            form.submit();
         });
 
         // Phase 5A: HTML5 Video Anti-Seek Watch Tracking (>=90%) & Resume

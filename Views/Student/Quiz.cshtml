@@ -197,8 +197,6 @@
                         </div>
                     }
 
-                    <div id="startNextAttemptError" class="alert alert-danger alert-permanent d-none mb-3" role="alert"></div>
-
                     <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
                         <div class="d-flex align-items-center gap-2 flex-wrap">
                             @if (Model.LatestSubmissionId.HasValue)
@@ -216,12 +214,11 @@
 
                         <form asp-controller="Student"
                               asp-action="StartNextAttempt"
+                              asp-route-courseId="@Model.CourseId"
+                              asp-route-courseItemId="@Model.CourseItemId"
                               method="post"
-                              id="startNextAttemptForm"
-                              data-start-url="/Student/Course/@Model.CourseId/Quiz/@Model.CourseItemId/StartNextAttempt">
+                              id="startNextAttemptForm">
                             @Html.AntiForgeryToken()
-                            <input type="hidden" name="courseId" value="@Model.CourseId" />
-                            <input type="hidden" name="courseItemId" value="@Model.CourseItemId" />
                             <button type="submit" class="btn btn-primary btn-lg px-4 d-inline-flex align-items-center gap-2 shadow" id="btnStartNextAttempt">
                                 <i class="bi bi-play-circle-fill"></i>
                                 <span>Start Next Attempt</span>
@@ -520,8 +517,21 @@
 
             var startNextForm = document.getElementById('startNextAttemptForm');
             var startNextBtn = document.getElementById('btnStartNextAttempt');
-            var startNextErr = document.getElementById('startNextAttemptError');
             var isStartingNextAttempt = false;
+            var startNextOriginalHtml = startNextBtn ? startNextBtn.innerHTML : '';
+            var startNextResetTimer = null;
+
+            function resetStartNextAttemptButton() {
+                isStartingNextAttempt = false;
+                if (startNextResetTimer) {
+                    clearTimeout(startNextResetTimer);
+                    startNextResetTimer = null;
+                }
+                if (startNextBtn) {
+                    startNextBtn.disabled = false;
+                    startNextBtn.innerHTML = startNextOriginalHtml;
+                }
+            }
 
             if (startNextForm && startNextBtn) {
                 startNextForm.addEventListener('submit', function (e) {
@@ -530,54 +540,22 @@
                         return false;
                     }
 
-                    e.preventDefault();
                     isStartingNextAttempt = true;
-                    startNextBtn.disabled = true;
-                    var originalBtnHtml = startNextBtn.innerHTML;
                     startNextBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Starting Next Attempt...';
-                    if (startNextErr) {
-                        startNextErr.classList.add('d-none');
-                        startNextErr.textContent = '';
-                    }
-
-                    var startToken = startNextForm.querySelector('input[name="__RequestVerificationToken"]');
-                    var payload = new URLSearchParams();
-                    if (startToken) {
-                        payload.append('__RequestVerificationToken', startToken.value);
-                    }
-                    payload.append('courseId', '@Model.CourseId');
-                    payload.append('courseItemId', '@Model.CourseItemId');
-
-                    var startUrl = startNextForm.dataset.startUrl || startNextForm.getAttribute('action');
-                    fetch(startUrl, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-                            'Accept': 'application/json',
-                            'X-Requested-With': 'XMLHttpRequest'
-                        },
-                        body: payload.toString()
-                    })
-                    .then(function (resp) {
-                        return resp.json().catch(function () { return { success: false, message: 'Unexpected server response (' + resp.status + ').' }; })
-                            .then(function (data) { return { ok: resp.ok, status: resp.status, data: data }; });
-                    })
-                    .then(function (res) {
-                        if (res.ok && res.data && res.data.success) {
-                            window.location.href = res.data.redirectUrl || window.location.href;
-                            return;
+                    // Defer disabling until after the browser dispatches the native POST submission.
+                    setTimeout(function () {
+                        if (isStartingNextAttempt) {
+                            startNextBtn.disabled = true;
                         }
-                        throw new Error((res.data && res.data.message) || 'Unable to start the next attempt.');
-                    })
-                    .catch(function (err) {
-                        isStartingNextAttempt = false;
-                        startNextBtn.disabled = false;
-                        startNextBtn.innerHTML = originalBtnHtml;
-                        if (startNextErr) {
-                            startNextErr.textContent = err && err.message ? err.message : 'Unable to start the next attempt. Please try again.';
-                            startNextErr.classList.remove('d-none');
-                        }
-                    });
+                    }, 0);
+                    // Recover button state if navigation is aborted or stalls indefinitely.
+                    startNextResetTimer = setTimeout(resetStartNextAttemptButton, 15000);
+                });
+
+                window.addEventListener('pageshow', function (event) {
+                    if (event.persisted) {
+                        resetStartNextAttemptButton();
+                    }
                 });
             }
 

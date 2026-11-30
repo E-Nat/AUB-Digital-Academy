@@ -1440,16 +1440,25 @@ public static class QuizIntegrationTestRunner
                 return;
             }
 
-            // 21f: Verify Quiz.cshtml UI markup for Start Next Attempt
+            // 21f: Verify Quiz.cshtml native PRG markup & StudentController.Quiz no-store cache attribute
             var latestQuizViewText = await System.IO.File.ReadAllTextAsync(quizViewPath);
+            var quizMethodInfo = typeof(StudentController).GetMethod(nameof(StudentController.Quiz));
+            var responseCacheAttr = quizMethodInfo?.GetCustomAttributes(typeof(ResponseCacheAttribute), false).FirstOrDefault() as ResponseCacheAttribute;
+
             if (!latestQuizViewText.Contains("btnStartNextAttempt") ||
                 !latestQuizViewText.Contains("startNextAttemptForm") ||
                 !latestQuizViewText.Contains("StartNextAttempt") ||
+                !latestQuizViewText.Contains("asp-route-courseId") ||
+                !latestQuizViewText.Contains("asp-route-courseItemId") ||
+                latestQuizViewText.Contains("fetch(startUrl") ||
                 !latestQuizViewText.Contains("RequiresExplicitNextAttemptStart") ||
                 !latestQuizViewText.Contains("RemainingAttempts") ||
-                !latestQuizViewText.Contains("LatestCorrectQuestionsCount"))
+                !latestQuizViewText.Contains("LatestCorrectQuestionsCount") ||
+                responseCacheAttr == null ||
+                !responseCacheAttr.NoStore ||
+                responseCacheAttr.Location != ResponseCacheLocation.None)
             {
-                Fail("Quiz.cshtml Start Next Attempt UI Verification", "Quiz.cshtml missing required Start Next Attempt form/button/summary markers.");
+                Fail("Quiz.cshtml Start Next Attempt PRG & Cache Verification", "Quiz.cshtml missing native PRG route attributes, still contains fetch(startUrl, or StudentController.Quiz missing ResponseCache(NoStore=true).");
                 return;
             }
 

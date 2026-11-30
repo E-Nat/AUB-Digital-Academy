@@ -660,6 +660,8 @@ public class StudentController : Controller
         }
 
         var isAdmin = User.IsInRole("Admin");
+        bool isAjax = string.Equals(Request?.Headers["X-Requested-With"].ToString(), "XMLHttpRequest", StringComparison.OrdinalIgnoreCase)
+            || (Request?.Headers["Accept"].ToString().Contains("application/json", StringComparison.OrdinalIgnoreCase) ?? false);
 
         // 1. Strict Server-Side Enrollment Security Check
         var isEnrolled = await _enrollmentService.IsStudentEnrolledAsync(currentUserId, courseId);
@@ -672,7 +674,14 @@ public class StudentController : Controller
         var (isItemAccessible, missingPrereqsList) = await _curriculumService.CheckItemAccessAsync(courseItemId, currentUserId, isAdmin);
         if (!isItemAccessible)
         {
-            return StatusCode(StatusCodes.Status403Forbidden, new { success = false, message = $"This lesson is locked by prerequisites: {string.Join(", ", missingPrereqsList)}." });
+            var lockMessage = $"This lesson is locked by prerequisites: {string.Join(", ", missingPrereqsList)}.";
+            if (isAjax)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new { success = false, message = lockMessage });
+            }
+
+            TempData["ErrorMessage"] = lockMessage;
+            return RedirectToAction(nameof(Lesson), new { courseId = courseId, lessonId = courseItemId });
         }
 
         // 2. Mark lesson complete via service layer (idempotent, SQL Server unique-constraint guarded)
@@ -682,12 +691,23 @@ public class StudentController : Controller
             _logger.LogWarning("CompleteLesson failed for Student '{StudentId}', Course {CourseId}, Item {ItemId}: {Message}",
                 currentUserId, courseId, courseItemId, result.Message);
 
+            if (isAjax)
+            {
+                if (result.Status == CurriculumOperationStatus.NotFound)
+                {
+                    return NotFound(new { success = false, message = result.Message });
+                }
+
+                return BadRequest(new { success = false, message = result.Message });
+            }
+
             if (result.Status == CurriculumOperationStatus.NotFound)
             {
                 return NotFound(result.Message);
             }
 
-            return BadRequest(result.Message);
+            TempData["ErrorMessage"] = result.Message;
+            return RedirectToAction(nameof(Lesson), new { courseId = courseId, lessonId = courseItemId });
         }
 
         // 3. Compute updated course progress
@@ -696,9 +716,6 @@ public class StudentController : Controller
         var progressPercentage = total > 0 ? (int)Math.Round((double)completed / total * 100) : 0;
 
         // 4. Return AJAX JSON or Redirect
-        var isAjax = Request.Headers["X-Requested-With"] == "XMLHttpRequest" ||
-                     Request.Headers["Accept"].ToString().Contains("application/json");
-
         if (isAjax)
         {
             return Json(new
@@ -727,6 +744,7 @@ public class StudentController : Controller
     /// Strictly verifies user authentication, student role, course enrollment, and quiz-course ownership.
     /// </summary>
     [HttpGet]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [Route("Student/Course/{courseId:int}/Quiz/{courseItemId:int}")]
     [Route("Student/Quiz/{courseItemId:int}")]
     public async Task<IActionResult> Quiz(int? courseId, int courseItemId)
