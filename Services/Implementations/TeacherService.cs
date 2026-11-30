@@ -290,7 +290,7 @@ public class TeacherService : ITeacherService
 
         var allItems = course.Chapters.SelectMany(ch => ch.CourseItems).ToList();
         var videoLessonIds = allItems
-            .Where(i => i.Type == ItemType.Lesson && i.Lesson != null && !string.IsNullOrWhiteSpace(i.Lesson.VideoUrl))
+            .Where(i => i.Type == ItemType.Lesson && i.Lesson != null && VideoStorageService.IsInternalVideoUrl(i.Lesson.VideoUrl))
             .Select(i => i.Id)
             .ToList();
         int totalVideoLessons = videoLessonIds.Count;
@@ -383,7 +383,8 @@ public class TeacherService : ITeacherService
             .Where(ci => ci.Chapter.CourseId == courseId &&
                          ci.Type == ItemType.Lesson &&
                          ci.Lesson != null &&
-                         !string.IsNullOrWhiteSpace(ci.Lesson.VideoUrl))
+                         ci.Lesson.VideoUrl != null &&
+                         ci.Lesson.VideoUrl.StartsWith("/Student/Video/"))
             .OrderBy(ci => ci.Chapter.Position)
             .ThenBy(ci => ci.Position)
             .Select(ci => new { ci.Id, ci.Title })

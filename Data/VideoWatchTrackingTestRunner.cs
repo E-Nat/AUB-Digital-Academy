@@ -156,6 +156,30 @@ public static class VideoWatchTrackingTestRunner
             {
                 Fail("Test 08: Faculty Roster or Drilldown scope isolation failed");
             }
+
+            // 8. Internal-only video enforcement: reject external video URLs on write and ignore legacy external URLs on read/complete
+            var extYtReject = await curriculumService.CreateLessonAsync(
+                ch.Id, "External YouTube Blocked", "<p>Body</p>", "https://www.youtube.com/watch?v=dQw4w9WgXcQ", null, course.Id);
+            var extMp4Reject = await curriculumService.CreateLessonAsync(
+                ch.Id, "External MP4 Blocked", "<p>Body</p>", "https://example.com/external.mp4", null, course.Id);
+
+            var legacyExternalItem = new CourseItem { ChapterId = ch.Id, Title = "Legacy External Video Lesson", Position = 3, Type = ItemType.Lesson };
+            db.CourseItems.Add(legacyExternalItem);
+            await db.SaveChangesAsync();
+            db.Lessons.Add(new Lesson { CourseItemId = legacyExternalItem.Id, ContentHtml = "<p>Legacy notes</p>", VideoUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ" });
+            await db.SaveChangesAsync();
+
+            var legacyPlayer = await curriculumService.GetStudentLessonPlayerAsync(course.Id, legacyExternalItem.Id, student.Id);
+            var legacyComplete = await curriculumService.MarkLessonCompleteAsync(student.Id, course.Id, legacyExternalItem.Id);
+            if (!extYtReject.IsSuccess && !extMp4Reject.IsSuccess &&
+                legacyPlayer is { VideoUrl: null } && legacyComplete.IsSuccess)
+            {
+                Pass("Test 09: External video URLs rejected on create and legacy external URLs ignored in player/completion");
+            }
+            else
+            {
+                Fail($"Test 09: Internal-only video enforcement failed (YTRejected={!extYtReject.IsSuccess}, ExtRejected={!extMp4Reject.IsSuccess}, PlayerUrl={legacyPlayer?.VideoUrl}, LegacyComplete={legacyComplete.IsSuccess})");
+            }
         }
         finally
         {

@@ -707,7 +707,7 @@ public static class QuizIntegrationTestRunner
             // TEST 18: Admin Preview Bypass (Read-Only)
             // -------------------------------------------------------------
             var previewLessonRes = await curriculumService.CreateLessonAsync(module1.Id, "Preview Lesson", "<p>Lesson body</p>", null, null, course1.Id);
-            var previewBookRes = await curriculumService.CreateBookAsync(new BookCreateViewModel { CourseId = course1.Id, ChapterId = module1.Id, Title = "Preview Book", FileUrl = "/files/preview.pdf", FileType = "PDF" });
+            var previewBookRes = await curriculumService.CreateBookAsync(new BookCreateViewModel { CourseId = course1.Id, ChapterId = module1.Id, Title = "Preview Book", FileUrl = "/Student/BookFile/preview.pdf", FileType = "PDF" });
             var previewAssignRes = await curriculumService.CreateAssignmentAsync(new AssignmentCreateViewModel { CourseId = course1.Id, ChapterId = module1.Id, Title = "Preview Assignment", Instruction = "Submit work", MaxScore = 100 });
             if (!previewLessonRes.IsSuccess || !previewBookRes.IsSuccess || !previewAssignRes.IsSuccess)
             {

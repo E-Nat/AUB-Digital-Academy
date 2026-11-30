@@ -116,11 +116,11 @@ public class CurriculumService : ICurriculumService
                             Position = ci.Position,
                             Type = ci.Type,
                             LessonId = ci.Lesson?.Id,
-                            VideoUrl = ci.Lesson?.VideoUrl,
+                            VideoUrl = VideoStorageService.NormalizeInternalVideoUrl(ci.Lesson?.VideoUrl),
                             ContentHtml = ci.Lesson?.ContentHtml,
                             BookId = ci.Book?.Id,
-                            FileUrl = ci.Book?.FileUrl,
-                            FileType = ci.Book?.FileType,
+                            FileUrl = BookStorageService.NormalizeInternalBookPdfUrl(ci.Book?.FileUrl),
+                            FileType = ci.Book != null ? "PDF" : null,
                             FileSize = ci.Book?.FileSize,
                             AssignmentId = ci.Assignment?.Id,
                             Instruction = ci.Assignment?.Instruction,
@@ -184,7 +184,7 @@ public class CurriculumService : ICurriculumService
                         Position = ci.Position,
                         Type = ci.Type,
                         LessonId = ci.Lesson != null ? ci.Lesson.Id : null,
-                        VideoUrl = ci.Lesson != null ? ci.Lesson.VideoUrl : null,
+                        VideoUrl = ci.Lesson != null && ci.Lesson.VideoUrl != null && ci.Lesson.VideoUrl.StartsWith("/Student/Video/") ? ci.Lesson.VideoUrl : null,
                         ContentHtml = ci.Lesson != null ? ci.Lesson.ContentHtml : null
                     })
                     .ToList()
@@ -389,7 +389,7 @@ public class CurriculumService : ICurriculumService
                 Position = ci.Position,
                 Type = ci.Type,
                 LessonId = ci.Lesson != null ? ci.Lesson.Id : (int?)null,
-                VideoUrl = ci.Lesson != null ? ci.Lesson.VideoUrl : null,
+                VideoUrl = ci.Lesson != null && ci.Lesson.VideoUrl != null && ci.Lesson.VideoUrl.StartsWith("/Student/Video/") ? ci.Lesson.VideoUrl : null,
                 ContentHtml = ci.Lesson != null ? ci.Lesson.ContentHtml : null
             })
             .ToListAsync();
@@ -438,7 +438,7 @@ public class CurriculumService : ICurriculumService
             CourseId = item.Chapter?.CourseId ?? 0,
             Title = item.Title,
             Position = item.Position,
-            VideoUrl = item.Lesson?.VideoUrl,
+            VideoUrl = VideoStorageService.NormalizeInternalVideoUrl(item.Lesson?.VideoUrl),
             ContentHtml = item.Lesson?.ContentHtml,
             PrerequisiteItemIds = prereqs
         };
@@ -479,10 +479,10 @@ public class CurriculumService : ICurriculumService
         string? sanitizedVideoUrl = null;
         if (!string.IsNullOrWhiteSpace(videoUrl))
         {
-            sanitizedVideoUrl = _htmlSanitizer.SanitizeResourceUrl(videoUrl);
+            sanitizedVideoUrl = VideoStorageService.NormalizeInternalVideoUrl(videoUrl);
             if (sanitizedVideoUrl == null)
             {
-                return CurriculumOperationResult.ValidationError("Invalid video URL. Only http://, https://, or safe relative paths are permitted.");
+                return CurriculumOperationResult.ValidationError("External video URLs are not supported. Please upload a local MP4, WebM, or OGG video file.");
             }
         }
 
@@ -634,10 +634,10 @@ public class CurriculumService : ICurriculumService
         string? sanitizedVideoUrl = null;
         if (!string.IsNullOrWhiteSpace(videoUrl))
         {
-            sanitizedVideoUrl = _htmlSanitizer.SanitizeResourceUrl(videoUrl);
+            sanitizedVideoUrl = VideoStorageService.NormalizeInternalVideoUrl(videoUrl);
             if (sanitizedVideoUrl == null)
             {
-                return CurriculumOperationResult.ValidationError("Invalid video URL. Only http://, https://, or safe relative paths are permitted.");
+                return CurriculumOperationResult.ValidationError("External video URLs are not supported. Please upload a local MP4, WebM, or OGG video file.");
             }
         }
 
@@ -919,7 +919,7 @@ public class CurriculumService : ICurriculumService
                             Type = ci.Type,
                             Title = ci.Title,
                             Position = ci.Position,
-                            HasVideo = ci.Lesson != null && !string.IsNullOrWhiteSpace(ci.Lesson.VideoUrl),
+                            HasVideo = ci.Lesson != null && VideoStorageService.IsInternalVideoUrl(ci.Lesson.VideoUrl),
                             HasContent = ci.Lesson != null && !string.IsNullOrWhiteSpace(ci.Lesson.ContentHtml),
                             IsCurrent = ci.Id == current.CourseItem.Id,
                             IsCompleted = completedItemIds.Contains(ci.Id),
@@ -943,7 +943,7 @@ public class CurriculumService : ICurriculumService
             LessonTitle = current.CourseItem.Title,
             LessonPosition = current.CourseItem.Position,
             ContentHtml = _htmlSanitizer.SanitizeLessonHtml(current.Lesson.ContentHtml),
-            VideoUrl = _htmlSanitizer.SanitizeResourceUrl(current.Lesson.VideoUrl),
+            VideoUrl = VideoStorageService.NormalizeInternalVideoUrl(current.Lesson.VideoUrl),
             IsCompleted = completedItemIds.Contains(current.CourseItem.Id),
             IsLocked = !currentAccessible,
             MissingPrerequisites = currentMissing,
@@ -1048,8 +1048,8 @@ public class CurriculumService : ICurriculumService
             return CurriculumOperationResult.Success(courseItemId, courseItem.Title, "Lesson is already marked as complete.");
         }
 
-        // Gate video lessons: require >= 90% qualifying watched playback before completion
-        if (courseItem.Type == ItemType.Lesson && courseItem.Lesson != null && !string.IsNullOrWhiteSpace(courseItem.Lesson.VideoUrl))
+        // Gate internal uploaded video lessons: require >= 90% qualifying watched playback before completion
+        if (courseItem.Type == ItemType.Lesson && courseItem.Lesson != null && VideoStorageService.IsInternalVideoUrl(courseItem.Lesson.VideoUrl))
         {
             var videoProgress = await _context.VideoLessonProgresses
                 .AsNoTracking()
@@ -1162,7 +1162,7 @@ public class CurriculumService : ICurriculumService
             .FirstOrDefaultAsync(ci => ci.Id == courseItemId && ci.Type == ItemType.Lesson);
 
         if (courseItem == null || courseItem.Chapter == null || courseItem.Chapter.CourseId != courseId ||
-            courseItem.Lesson == null || string.IsNullOrWhiteSpace(courseItem.Lesson.VideoUrl))
+            courseItem.Lesson == null || !VideoStorageService.IsInternalVideoUrl(courseItem.Lesson.VideoUrl))
         {
             return new VideoHeartbeatResult(false, 0, 0, false, 0, "Video lesson not found in this course.");
         }
@@ -1335,7 +1335,8 @@ public class CurriculumService : ICurriculumService
             .AsNoTracking()
             .Where(ci => ci.Type == ItemType.Lesson &&
                          ci.Lesson != null &&
-                         !string.IsNullOrWhiteSpace(ci.Lesson.VideoUrl) &&
+                         ci.Lesson.VideoUrl != null &&
+                         ci.Lesson.VideoUrl.StartsWith("/Student/Video/") &&
                          idList.Contains(ci.Chapter.CourseId))
             .GroupBy(ci => ci.Chapter.CourseId)
             .Select(g => new { CourseId = g.Key, Count = g.Count() })
@@ -1349,7 +1350,8 @@ public class CurriculumService : ICurriculumService
                 .Where(v => v.StudentId == studentId &&
                             v.CourseItem.Type == ItemType.Lesson &&
                             v.CourseItem.Lesson != null &&
-                            !string.IsNullOrWhiteSpace(v.CourseItem.Lesson.VideoUrl) &&
+                            v.CourseItem.Lesson.VideoUrl != null &&
+                            v.CourseItem.Lesson.VideoUrl.StartsWith("/Student/Video/") &&
                             idList.Contains(v.CourseItem.Chapter.CourseId))
                 .GroupBy(v => v.CourseItem.Chapter.CourseId)
                 .Select(g => new
@@ -1546,13 +1548,18 @@ public class CurriculumService : ICurriculumService
     {
         if (model == null) return CurriculumOperationResult.ValidationError("Invalid resource/book data.");
         if (string.IsNullOrWhiteSpace(model.Title)) return CurriculumOperationResult.ValidationError("Resource title is required.");
-        if (string.IsNullOrWhiteSpace(model.FileUrl)) return CurriculumOperationResult.ValidationError("Document file URL or path is required.");
         if (model.ChapterId <= 0) return CurriculumOperationResult.ValidationError("Valid Module ID is required.");
 
-        var safeFileUrl = _htmlSanitizer.SanitizeResourceUrl(model.FileUrl);
+        var safeFileUrl = BookStorageService.NormalizeInternalBookPdfUrl(model.FileUrl);
         if (safeFileUrl == null)
         {
-            return CurriculumOperationResult.ValidationError("Invalid document URL or path. Only http://, https://, or safe relative paths are permitted.");
+            return CurriculumOperationResult.ValidationError("Only uploaded PDF books are supported. Please upload a PDF file from your device.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(model.FileType) &&
+            !string.Equals(model.FileType.Trim(), "PDF", StringComparison.OrdinalIgnoreCase))
+        {
+            return CurriculumOperationResult.ValidationError("Only PDF books are supported.");
         }
 
         var chapter = await _context.Chapters.Include(ch => ch.Course).FirstOrDefaultAsync(ch => ch.Id == model.ChapterId);
@@ -1578,7 +1585,7 @@ public class CurriculumService : ICurriculumService
         {
             CourseItemId = courseItem.Id,
             FileUrl = safeFileUrl,
-            FileType = !string.IsNullOrWhiteSpace(model.FileType) ? model.FileType.Trim() : "PDF",
+            FileType = "PDF",
             FileSize = model.FileSize
         };
         _context.Books.Add(book);
@@ -1594,13 +1601,18 @@ public class CurriculumService : ICurriculumService
     {
         if (model == null) return CurriculumOperationResult.ValidationError("Invalid book edit data.");
         if (string.IsNullOrWhiteSpace(model.Title)) return CurriculumOperationResult.ValidationError("Resource title is required.");
-        if (string.IsNullOrWhiteSpace(model.FileUrl)) return CurriculumOperationResult.ValidationError("Document file URL or path is required.");
         if (model.CourseItemId <= 0) return CurriculumOperationResult.ValidationError("Valid CourseItem ID is required.");
 
-        var safeFileUrl = _htmlSanitizer.SanitizeResourceUrl(model.FileUrl);
+        var safeFileUrl = BookStorageService.NormalizeInternalBookPdfUrl(model.FileUrl);
         if (safeFileUrl == null)
         {
-            return CurriculumOperationResult.ValidationError("Invalid document URL or path. Only http://, https://, or safe relative paths are permitted.");
+            return CurriculumOperationResult.ValidationError("Only uploaded PDF books are supported. Please upload a PDF file from your device.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(model.FileType) &&
+            !string.Equals(model.FileType.Trim(), "PDF", StringComparison.OrdinalIgnoreCase))
+        {
+            return CurriculumOperationResult.ValidationError("Only PDF books are supported.");
         }
 
         var courseItem = await _context.CourseItems
@@ -1622,7 +1634,7 @@ public class CurriculumService : ICurriculumService
         courseItem.Title = model.Title.Trim();
         courseItem.Position = model.Position;
         courseItem.Book.FileUrl = safeFileUrl;
-        courseItem.Book.FileType = !string.IsNullOrWhiteSpace(model.FileType) ? model.FileType.Trim() : "PDF";
+        courseItem.Book.FileType = "PDF";
         courseItem.Book.FileSize = model.FileSize;
 
         await _context.SaveChangesAsync();
@@ -1675,8 +1687,8 @@ public class CurriculumService : ICurriculumService
             ChapterId = courseItem.ChapterId,
             CourseId = courseItem.Chapter.CourseId,
             Title = courseItem.Title,
-            FileUrl = courseItem.Book.FileUrl,
-            FileType = courseItem.Book.FileType,
+            FileUrl = BookStorageService.NormalizeInternalBookPdfUrl(courseItem.Book.FileUrl) ?? string.Empty,
+            FileType = "PDF",
             FileSize = courseItem.Book.FileSize,
             Position = courseItem.Position
         };
@@ -2244,7 +2256,7 @@ public class CurriculumService : ICurriculumService
                         Type = ci.Type,
                         Title = ci.Title,
                         Position = ci.Position,
-                        HasVideo = ci.Lesson != null && !string.IsNullOrWhiteSpace(ci.Lesson.VideoUrl),
+                        HasVideo = ci.Lesson != null && VideoStorageService.IsInternalVideoUrl(ci.Lesson.VideoUrl),
                         HasContent = ci.Lesson != null && !string.IsNullOrWhiteSpace(ci.Lesson.ContentHtml),
                         IsCurrent = ci.Id == currentItem.Id,
                         IsCompleted = completedItemIds.Contains(ci.Id)
@@ -3497,7 +3509,7 @@ public class CurriculumService : ICurriculumService
                             Type = ci.Type,
                             Title = ci.Title,
                             Position = ci.Position,
-                            HasVideo = ci.Lesson != null && !string.IsNullOrWhiteSpace(ci.Lesson.VideoUrl),
+                            HasVideo = ci.Lesson != null && VideoStorageService.IsInternalVideoUrl(ci.Lesson.VideoUrl),
                             HasContent = ci.Lesson != null && !string.IsNullOrWhiteSpace(ci.Lesson.ContentHtml),
                             IsCurrent = ci.Id == currentCourseItemId,
                             IsCompleted = isCompleted,
@@ -3892,14 +3904,8 @@ public class CurriculumService : ICurriculumService
 
         var nav = await BuildStudentCurriculumNavigationAsync(courseId, studentId, courseItemId, courseItem.ChapterId, allowAdminPreview);
 
-        var safeFileUrl = _htmlSanitizer.SanitizeResourceUrl(book.FileUrl) ?? string.Empty;
-
+        var safeFileUrl = BookStorageService.NormalizeInternalBookPdfUrl(book.FileUrl) ?? string.Empty;
         string fileType = "PDF";
-        if (!string.IsNullOrEmpty(safeFileUrl))
-        {
-            var ext = Path.GetExtension(safeFileUrl).TrimStart('.').ToUpperInvariant();
-            if (!string.IsNullOrEmpty(ext)) fileType = ext;
-        }
 
         return new StudentBookViewModel
         {

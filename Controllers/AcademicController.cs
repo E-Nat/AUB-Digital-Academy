@@ -22,6 +22,7 @@ public class AcademicController : Controller
     private readonly ICurriculumService _curriculumService;
     private readonly IHtmlSanitizationService _htmlSanitizer;
     private readonly IVideoStorageService? _videoStorageService;
+    private readonly IBookStorageService? _bookStorageService;
 
     public AcademicController(
         ICourseService courseService,
@@ -30,7 +31,8 @@ public class AcademicController : Controller
         ILogger<AcademicController> logger,
         ICurriculumService? curriculumService = null,
         IHtmlSanitizationService? htmlSanitizer = null,
-        IVideoStorageService? videoStorageService = null)
+        IVideoStorageService? videoStorageService = null,
+        IBookStorageService? bookStorageService = null)
     {
         _courseService = courseService;
         _context = context;
@@ -39,6 +41,7 @@ public class AcademicController : Controller
         _htmlSanitizer = htmlSanitizer ?? new AUBDigitalAcademy.Services.Implementations.HtmlSanitizationService();
         _curriculumService = curriculumService ?? new AUBDigitalAcademy.Services.Implementations.CurriculumService(context, new LoggerFactory().CreateLogger<AUBDigitalAcademy.Services.Implementations.CurriculumService>(), null, _htmlSanitizer);
         _videoStorageService = videoStorageService;
+        _bookStorageService = bookStorageService;
     }
 
     private string? GetCurrentUserId()
@@ -1075,7 +1078,7 @@ public class AcademicController : Controller
                 courseId = lesson.CourseId,
                 title = lesson.Title,
                 position = lesson.Position,
-                videoUrl = lesson.VideoUrl ?? "",
+                videoUrl = AUBDigitalAcademy.Services.Implementations.VideoStorageService.NormalizeInternalVideoUrl(lesson.VideoUrl) ?? "",
                 contentHtml = lesson.ContentHtml ?? "",
                 prerequisiteItemIds = lesson.PrerequisiteItemIds
             }
@@ -1136,6 +1139,14 @@ public class AcademicController : Controller
 
             uploadedVideoUrl = saveVideo.VideoUrl;
             model.VideoUrl = uploadedVideoUrl;
+        }
+        else if (!string.IsNullOrWhiteSpace(model.VideoUrl) &&
+                 !AUBDigitalAcademy.Services.Implementations.VideoStorageService.IsInternalVideoUrl(model.VideoUrl))
+        {
+            const string externalErr = "External video URLs are not supported. Please upload a local MP4, WebM, or OGG video file.";
+            if (isAjax) return Json(new { success = false, message = externalErr });
+            TempData["ErrorMessage"] = externalErr;
+            return RedirectToAction(nameof(Curriculum), new { id = model.CourseId });
         }
 
         var result = await _curriculumService.CreateLessonAsync(model);
@@ -1234,6 +1245,20 @@ public class AcademicController : Controller
         else if (model.RemoveVideo)
         {
             model.VideoUrl = null;
+        }
+        else
+        {
+            var normalizedExisting = AUBDigitalAcademy.Services.Implementations.VideoStorageService.NormalizeInternalVideoUrl(oldVideoUrl);
+            if (!string.IsNullOrWhiteSpace(model.VideoUrl) &&
+                !AUBDigitalAcademy.Services.Implementations.VideoStorageService.IsInternalVideoUrl(model.VideoUrl) &&
+                !string.Equals(model.VideoUrl.Trim(), oldVideoUrl?.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                const string externalErr = "External video URLs are not supported. Please upload a local MP4, WebM, or OGG video file.";
+                if (isAjax) return Json(new { success = false, message = externalErr });
+                TempData["ErrorMessage"] = externalErr;
+                return RedirectToAction(nameof(Curriculum), new { id = model.CourseId });
+            }
+            model.VideoUrl = normalizedExisting;
         }
 
         var result = await _curriculumService.UpdateLessonAsync(model);
@@ -1577,11 +1602,15 @@ public class AcademicController : Controller
         var book = await _curriculumService.GetBookByIdAsync(id);
         if (book == null) return NotFound(new { success = false, message = "Resource not found." });
         if (!await CanManageCourseAsync(book.CourseId)) return ForbiddenResult(forceJson: true);
+        book.FileUrl = AUBDigitalAcademy.Services.Implementations.BookStorageService.NormalizeInternalBookPdfUrl(book.FileUrl) ?? string.Empty;
+        book.FileType = "PDF";
         return Json(new { success = true, book });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequestSizeLimit(60_000_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 60_000_000)]
     public async Task<IActionResult> CreateBook(BookCreateViewModel model)
     {
         bool isAjax = Request.Headers["X-Requested-With"] == "XMLHttpRequest";
@@ -1599,7 +1628,44 @@ public class AcademicController : Controller
             return ForbiddenResult();
         }
 
+        string? uploadedBookUrl = null;
+        if (model.BookFile != null && model.BookFile.Length > 0)
+        {
+            if (_bookStorageService == null)
+            {
+                const string err = "Book PDF storage service is unavailable.";
+                if (isAjax) return Json(new { success = false, message = err });
+                TempData["ErrorMessage"] = err;
+                return RedirectToAction(nameof(Curriculum), new { id = model.CourseId });
+            }
+
+            var saveBook = await _bookStorageService.SaveBookPdfAsync(model.BookFile);
+            if (!saveBook.Success)
+            {
+                if (isAjax) return Json(new { success = false, message = saveBook.ErrorMessage });
+                TempData["ErrorMessage"] = saveBook.ErrorMessage;
+                return RedirectToAction(nameof(Curriculum), new { id = model.CourseId });
+            }
+
+            uploadedBookUrl = saveBook.FileUrl;
+            model.FileUrl = uploadedBookUrl!;
+            model.FileSize = saveBook.FileSize;
+            model.FileType = "PDF";
+        }
+        else if (!AUBDigitalAcademy.Services.Implementations.BookStorageService.IsInternalBookPdfUrl(model.FileUrl))
+        {
+            const string pdfRequiredErr = "Please upload a PDF file from your device (external URLs and non-PDF formats are not supported).";
+            if (isAjax) return Json(new { success = false, message = pdfRequiredErr });
+            TempData["ErrorMessage"] = pdfRequiredErr;
+            return RedirectToAction(nameof(Curriculum), new { id = model.CourseId });
+        }
+
         var result = await _curriculumService.CreateBookAsync(model);
+        if (!result.IsSuccess && uploadedBookUrl != null && _bookStorageService != null)
+        {
+            await _bookStorageService.DeleteBookFileAsync(uploadedBookUrl);
+        }
+
         if (result.IsSuccess)
         {
             TempData["SuccessMessage"] = result.Message;
@@ -1625,6 +1691,8 @@ public class AcademicController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequestSizeLimit(60_000_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 60_000_000)]
     public async Task<IActionResult> EditBook(BookEditViewModel model)
     {
         bool isAjax = Request.Headers["X-Requested-With"] == "XMLHttpRequest";
@@ -1642,9 +1710,67 @@ public class AcademicController : Controller
             return ForbiddenResult();
         }
 
+        var existingBook = await _curriculumService.GetBookByIdAsync(model.CourseItemId);
+        string? oldFileUrl = existingBook?.FileUrl;
+        string? newlyUploadedBookUrl = null;
+
+        if (model.BookFile != null && model.BookFile.Length > 0)
+        {
+            if (_bookStorageService == null)
+            {
+                const string err = "Book PDF storage service is unavailable.";
+                if (isAjax) return Json(new { success = false, message = err });
+                TempData["ErrorMessage"] = err;
+                return RedirectToAction(nameof(Curriculum), new { id = model.CourseId });
+            }
+
+            var saveBook = await _bookStorageService.SaveBookPdfAsync(model.BookFile);
+            if (!saveBook.Success)
+            {
+                if (isAjax) return Json(new { success = false, message = saveBook.ErrorMessage });
+                TempData["ErrorMessage"] = saveBook.ErrorMessage;
+                return RedirectToAction(nameof(Curriculum), new { id = model.CourseId });
+            }
+
+            newlyUploadedBookUrl = saveBook.FileUrl;
+            model.FileUrl = newlyUploadedBookUrl!;
+            model.FileSize = saveBook.FileSize;
+            model.FileType = "PDF";
+        }
+        else
+        {
+            var normalizedExisting = AUBDigitalAcademy.Services.Implementations.BookStorageService.NormalizeInternalBookPdfUrl(oldFileUrl);
+            if (!string.IsNullOrWhiteSpace(model.FileUrl) &&
+                !AUBDigitalAcademy.Services.Implementations.BookStorageService.IsInternalBookPdfUrl(model.FileUrl) &&
+                !string.Equals(model.FileUrl.Trim(), oldFileUrl?.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                const string externalErr = "External URLs and non-PDF formats are not supported. Please upload a PDF file from your device.";
+                if (isAjax) return Json(new { success = false, message = externalErr });
+                TempData["ErrorMessage"] = externalErr;
+                return RedirectToAction(nameof(Curriculum), new { id = model.CourseId });
+            }
+
+            if (normalizedExisting == null)
+            {
+                const string missingPdfErr = "Please upload a PDF file from your device for this book resource.";
+                if (isAjax) return Json(new { success = false, message = missingPdfErr });
+                TempData["ErrorMessage"] = missingPdfErr;
+                return RedirectToAction(nameof(Curriculum), new { id = model.CourseId });
+            }
+
+            model.FileUrl = normalizedExisting;
+            model.FileSize ??= existingBook?.FileSize;
+            model.FileType = "PDF";
+        }
+
         var result = await _curriculumService.UpdateBookAsync(model);
         if (result.IsSuccess)
         {
+            if (_bookStorageService != null && newlyUploadedBookUrl != null && !string.IsNullOrWhiteSpace(oldFileUrl))
+            {
+                await _bookStorageService.DeleteBookFileAsync(oldFileUrl);
+            }
+
             TempData["SuccessMessage"] = result.Message;
             if (isAjax)
             {
@@ -1659,6 +1785,10 @@ public class AcademicController : Controller
                 });
             }
             return RedirectToAction(nameof(Curriculum), new { id = model.CourseId });
+        }
+        else if (newlyUploadedBookUrl != null && _bookStorageService != null)
+        {
+            await _bookStorageService.DeleteBookFileAsync(newlyUploadedBookUrl);
         }
 
         if (isAjax) return Json(new { success = false, message = result.Message, errors = result.Errors });
@@ -1685,9 +1815,15 @@ public class AcademicController : Controller
             return ForbiddenResult();
         }
 
+        var existingBook = await _curriculumService.GetBookByIdAsync(id);
         var result = await _curriculumService.DeleteBookAsync(id, chapterId > 0 ? chapterId : null, courseId > 0 ? courseId : null);
         if (result.IsSuccess)
         {
+            if (_bookStorageService != null && existingBook != null)
+            {
+                await _bookStorageService.DeleteBookFileAsync(existingBook.FileUrl);
+            }
+
             TempData["SuccessMessage"] = result.Message;
             if (isAjax)
             {

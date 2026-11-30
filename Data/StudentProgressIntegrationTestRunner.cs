@@ -586,7 +586,7 @@ public static class StudentProgressIntegrationTestRunner
                 new Lesson { CourseItemId = c5Lesson1Item.Id, ContentHtml = "<p>L1</p>" },
                 new Lesson { CourseItemId = c5Lesson2Item.Id, ContentHtml = "<p>L2</p>" }
             );
-            context.Books.Add(new Book { CourseItemId = c5BookItem.Id, FileUrl = "/files/guide.pdf", FileType = "PDF" });
+            context.Books.Add(new Book { CourseItemId = c5BookItem.Id, FileUrl = "/Student/BookFile/guide.pdf", FileType = "PDF" });
             context.Quizzes.Add(new Quiz { CourseItemId = c5QuizItem.Id, TimeLimitMinutes = 15, PassingScore = 50, MaxAttempts = 2, IsPublished = true });
             await context.SaveChangesAsync();
 

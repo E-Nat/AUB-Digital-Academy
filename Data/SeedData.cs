@@ -297,7 +297,7 @@ public static class SeedData
                         {
                             CourseItemId = ci.Id,
                             ContentHtml = $"<p>Welcome to {ci.Title}. Foundational academic concepts and practical frameworks.</p>",
-                            VideoUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+                            VideoUrl = null
                         });
                     }
                     await context.SaveChangesAsync();
@@ -320,7 +320,7 @@ public static class SeedData
                     {
                         CourseItemId = ci.Id,
                         ContentHtml = $"<p>Welcome to {ci.Title}. Foundational academic concepts and practical frameworks.</p>",
-                        VideoUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+                        VideoUrl = null
                     });
                 }
                 await context.SaveChangesAsync();
@@ -814,7 +814,7 @@ public static class SeedData
                     {
                         CourseItemId = item.Id,
                         ContentHtml = $"<p>Welcome to {item.Title}. Foundational academic concepts and practical frameworks.</p>",
-                        VideoUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+                        VideoUrl = null
                     });
                     await context.SaveChangesAsync(cancellationToken);
                 }
@@ -836,7 +836,7 @@ public static class SeedData
                     {
                         CourseItemId = ci.Id,
                         ContentHtml = $"<p>Welcome to {ci.Title}. Foundational academic concepts and practical frameworks.</p>",
-                        VideoUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+                        VideoUrl = null
                     });
                 }
                 await context.SaveChangesAsync(cancellationToken);

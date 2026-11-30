@@ -26,6 +26,7 @@ public class StudentController : Controller
     private readonly IHtmlSanitizationService _htmlSanitizer;
     private readonly IMemoryCache? _memoryCache;
     private readonly IVideoStorageService? _videoStorageService;
+    private readonly IBookStorageService? _bookStorageService;
     private readonly IDiscussionService? _discussionService;
 
     public StudentController(
@@ -75,7 +76,8 @@ public class StudentController : Controller
         IHtmlSanitizationService? htmlSanitizer = null,
         IMemoryCache? memoryCache = null,
         IVideoStorageService? videoStorageService = null,
-        IDiscussionService? discussionService = null)
+        IDiscussionService? discussionService = null,
+        IBookStorageService? bookStorageService = null)
     {
         _enrollmentService = enrollmentService;
         _courseService = courseService;
@@ -88,6 +90,7 @@ public class StudentController : Controller
         _memoryCache = memoryCache;
         _videoStorageService = videoStorageService;
         _discussionService = discussionService;
+        _bookStorageService = bookStorageService;
     }
 
     /// <summary>
@@ -367,7 +370,7 @@ public class StudentController : Controller
                             Type = ci.Type,
                             Title = ci.Title,
                             Position = ci.Position,
-                            HasVideo = !string.IsNullOrWhiteSpace(ci.Lesson?.VideoUrl),
+                            HasVideo = AUBDigitalAcademy.Services.Implementations.VideoStorageService.IsInternalVideoUrl(ci.Lesson?.VideoUrl),
                             HasContent = !string.IsNullOrWhiteSpace(ci.Lesson?.ContentHtml),
                             IsCompleted = isCompleted,
                             HasPassedQuiz = isPassed,
@@ -525,6 +528,25 @@ public class StudentController : Controller
         return View("Lesson", playerModel);
     }
 
+    private async Task<IActionResult?> AuthorizeCourseResourceAccessAsync(int courseId, int courseItemId)
+    {
+        var currentUserId = _userManager.GetUserId(User);
+        if (string.IsNullOrEmpty(currentUserId)) return Challenge();
+
+        if (!User.IsInRole("Admin"))
+        {
+            bool authorized = await _enrollmentService.IsStudentEnrolledAsync(currentUserId, courseId) ||
+                              await _context.Courses.AsNoTracking().AnyAsync(c => c.Id == courseId && c.TeacherId == currentUserId) ||
+                              await _context.CourseAssistants.AsNoTracking().AnyAsync(ca => ca.CourseId == courseId && ca.AssistantId == currentUserId);
+            if (!authorized) return Forbid();
+
+            var (isAccessible, _) = await _curriculumService.CheckItemAccessAsync(courseItemId, currentUserId);
+            if (!isAccessible) return Forbid();
+        }
+
+        return null;
+    }
+
     [HttpGet]
     [Authorize(Roles = "Student,Teacher,Assistance,Admin")]
     [Route("Student/Video/{fileName}")]
@@ -538,44 +560,57 @@ public class StudentController : Controller
         var safeFileName = Path.GetFileName(fileName);
         var expectedUrl = $"/Student/Video/{safeFileName}";
 
-        var lessonCourseId = await _context.Lessons
+        var lessonInfo = await _context.Lessons
             .AsNoTracking()
             .Where(l => l.VideoUrl == expectedUrl)
-            .Select(l => (int?)l.CourseItem.Chapter.CourseId)
+            .Select(l => new { CourseId = l.CourseItem.Chapter.CourseId, CourseItemId = l.CourseItemId })
             .FirstOrDefaultAsync();
 
-        if (!lessonCourseId.HasValue)
+        if (lessonInfo == null)
         {
             return NotFound();
         }
 
-        var currentUserId = _userManager.GetUserId(User);
-        if (string.IsNullOrEmpty(currentUserId)) return Challenge();
-
-        if (!User.IsInRole("Admin"))
-        {
-            int cId = lessonCourseId.Value;
-            bool authorized = await _enrollmentService.IsStudentEnrolledAsync(currentUserId, cId) ||
-                              await _context.Courses.AsNoTracking().AnyAsync(c => c.Id == cId && c.TeacherId == currentUserId) ||
-                              await _context.CourseAssistants.AsNoTracking().AnyAsync(ca => ca.CourseId == cId && ca.AssistantId == currentUserId);
-            if (!authorized) return Forbid();
-
-            var lessonItem = await _context.Lessons
-                .Where(l => l.VideoUrl == expectedUrl)
-                .Select(l => l.CourseItem)
-                .FirstOrDefaultAsync();
-
-            if (lessonItem != null)
-            {
-                var (isAccessible, _) = await _curriculumService.CheckItemAccessAsync(lessonItem.Id, currentUserId);
-                if (!isAccessible) return Forbid();
-            }
-        }
+        var accessError = await AuthorizeCourseResourceAccessAsync(lessonInfo.CourseId, lessonInfo.CourseItemId);
+        if (accessError != null) return accessError;
 
         var videoInfo = _videoStorageService.GetVideoPhysicalPath(safeFileName);
         if (videoInfo == null) return NotFound();
 
         return PhysicalFile(videoInfo.Value.FullPath, videoInfo.Value.ContentType, enableRangeProcessing: true);
+    }
+
+    [HttpGet]
+    [Authorize(Roles = "Student,Teacher,Assistance,Admin")]
+    [Route("Student/BookFile/{fileName}")]
+    public async Task<IActionResult> StreamBookFile(string fileName)
+    {
+        if (_bookStorageService == null || string.IsNullOrWhiteSpace(fileName))
+        {
+            return NotFound();
+        }
+
+        var safeFileName = Path.GetFileName(fileName);
+        var expectedUrl = $"/Student/BookFile/{safeFileName}";
+
+        var bookInfo = await _context.Books
+            .AsNoTracking()
+            .Where(b => b.FileUrl == expectedUrl)
+            .Select(b => new { CourseId = b.CourseItem.Chapter.CourseId, CourseItemId = b.CourseItemId })
+            .FirstOrDefaultAsync();
+
+        if (bookInfo == null)
+        {
+            return NotFound();
+        }
+
+        var accessError = await AuthorizeCourseResourceAccessAsync(bookInfo.CourseId, bookInfo.CourseItemId);
+        if (accessError != null) return accessError;
+
+        var physicalBook = _bookStorageService.GetBookPhysicalPath(safeFileName);
+        if (physicalBook == null) return NotFound();
+
+        return PhysicalFile(physicalBook.Value.FullPath, physicalBook.Value.ContentType, enableRangeProcessing: true);
     }
 
     [HttpPost]

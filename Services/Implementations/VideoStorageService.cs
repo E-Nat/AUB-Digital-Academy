@@ -11,6 +11,43 @@ public class VideoStorageService : IVideoStorageService
 
     private static readonly string[] AllowedExtensions = { ".mp4", ".webm", ".ogg" };
     private const long MaxFileSize = 500L * 1024 * 1024; // 500 MB
+    private const string InternalVideoRoutePrefix = "/Student/Video/";
+
+    /// <summary>
+    /// Validates that a lesson VideoUrl points strictly to an internal uploaded video file
+    /// served via /Student/Video/{fileName} with an allowed video extension (no external URLs).
+    /// </summary>
+    public static string? NormalizeInternalVideoUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return null;
+
+        var trimmed = url.Trim();
+        if (!trimmed.StartsWith(InternalVideoRoutePrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var fileName = trimmed[InternalVideoRoutePrefix.Length..];
+        if (string.IsNullOrWhiteSpace(fileName) ||
+            fileName.Contains('/') ||
+            fileName.Contains('\\') ||
+            fileName.Contains('?') ||
+            fileName.Contains('#') ||
+            fileName != Path.GetFileName(fileName))
+        {
+            return null;
+        }
+
+        var ext = Path.GetExtension(fileName).ToLowerInvariant();
+        if (!AllowedExtensions.Contains(ext))
+        {
+            return null;
+        }
+
+        return $"{InternalVideoRoutePrefix}{fileName}";
+    }
+
+    public static bool IsInternalVideoUrl(string? url) => NormalizeInternalVideoUrl(url) != null;
 
     public VideoStorageService(IWebHostEnvironment environment, ILogger<VideoStorageService> logger)
     {

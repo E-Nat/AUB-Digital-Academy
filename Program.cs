@@ -213,6 +213,7 @@ builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IUserService, A
 builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.ITeacherService, AUBDigitalAcademy.Services.Implementations.TeacherService>();
 builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IAssignmentStorageService, AUBDigitalAcademy.Services.Implementations.AssignmentStorageService>();
 builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IVideoStorageService, AUBDigitalAcademy.Services.Implementations.VideoStorageService>();
+builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IBookStorageService, AUBDigitalAcademy.Services.Implementations.BookStorageService>();
 builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IAuthService, AUBDigitalAcademy.Services.Implementations.AuthService>();
 builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IGoogleAuthService, AUBDigitalAcademy.Services.Implementations.GoogleAuthService>();
 builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IDiscussionService, AUBDigitalAcademy.Services.Implementations.DiscussionService>();

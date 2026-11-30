@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Http;
 
 namespace AUBDigitalAcademy.Models.ViewModels;
 
@@ -14,12 +15,13 @@ public class BookCreateViewModel
     [Display(Name = "Resource Title")]
     public string Title { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Document file URL or path is required.")]
-    [StringLength(500, ErrorMessage = "File URL cannot exceed 500 characters.")]
-    [Display(Name = "File URL / Path")]
+    [Display(Name = "Upload PDF Book")]
+    public IFormFile? BookFile { get; set; }
+
+    [StringLength(500, ErrorMessage = "File path cannot exceed 500 characters.")]
+    [Display(Name = "File Path")]
     public string FileUrl { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "File type format is required (e.g. PDF, EPUB, DOCX).")]
     [StringLength(20, ErrorMessage = "File type cannot exceed 20 characters.")]
     [Display(Name = "File Type")]
     public string FileType { get; set; } = "PDF";

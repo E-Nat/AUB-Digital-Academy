@@ -146,7 +146,7 @@ public static class NotificationAnnouncementIntegrationTestRunner
         db.CourseItems.Add(itemA1);
         await db.SaveChangesAsync();
 
-        var lessonA1 = new Lesson { CourseItemId = itemA1.Id, VideoUrl = "https://example.com/v1.mp4", ContentHtml = "<p>Intro</p>" };
+        var lessonA1 = new Lesson { CourseItemId = itemA1.Id, VideoUrl = "/Student/Video/v1.mp4", ContentHtml = "<p>Intro</p>" };
         db.Lessons.Add(lessonA1);
         await db.SaveChangesAsync();
 
@@ -303,7 +303,7 @@ public static class NotificationAnnouncementIntegrationTestRunner
         }
 
         // --- TEST 12: New Lesson creation automatic notification dispatch ---
-        var lessCreateRes = await curriculumService.CreateLessonAsync(chapterA.Id, "Lesson 2: Advanced Topics", "<p>Adv</p>", "https://example.com/v2.mp4");
+        var lessCreateRes = await curriculumService.CreateLessonAsync(chapterA.Id, "Lesson 2: Advanced Topics", "<p>Adv</p>", "/Student/Video/v2.mp4");
         var studentANotifsAfterLesson = await notificationService.GetUserNotificationsAsync(studentA.Id);
         var newLessonNotif = studentANotifsAfterLesson.Notifications.FirstOrDefault(n => n.Type == NotificationType.NewLesson && n.Title.Contains("Lesson 2: Advanced Topics"));
 

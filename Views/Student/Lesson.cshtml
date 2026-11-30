@@ -4,30 +4,10 @@
     ViewData["Title"] = $"{Model.LessonTitle} - {Model.CourseTitle}";
     ViewData["ActivePage"] = "Courses";
 
-    string? safeVideoUrl = HtmlSanitizer.SanitizeResourceUrl(Model.VideoUrl);
+    string? safeVideoUrl = AUBDigitalAcademy.Services.Implementations.VideoStorageService.NormalizeInternalVideoUrl(Model.VideoUrl);
     string? safeContentHtml = HtmlSanitizer.SanitizeLessonHtml(Model.ContentHtml);
     bool hasSafeVideo = !string.IsNullOrEmpty(safeVideoUrl);
     bool hasSafeContent = !string.IsNullOrEmpty(safeContentHtml);
-
-    // Helper to extract YouTube video embed URL
-    string? youtubeEmbedUrl = null;
-    if (hasSafeVideo)
-    {
-        var match = System.Text.RegularExpressions.Regex.Match(
-            safeVideoUrl!,
-            @"(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-
-        if (match.Success)
-        {
-            youtubeEmbedUrl = $"https://www.youtube-nocookie.com/embed/{match.Groups[1].Value}";
-        }
-    }
-
-    bool isDirectVideoFile = hasSafeVideo &&
-        (safeVideoUrl!.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) ||
-         safeVideoUrl.EndsWith(".webm", StringComparison.OrdinalIgnoreCase) ||
-         safeVideoUrl.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase));
 
 }
 
@@ -96,37 +76,17 @@
                 </div>
             }
 
-            <!-- Video Player Section (Rendered only when a safe VideoUrl exists) -->
+            <!-- Video Player Section (Internal Uploaded Videos Only) -->
             @if (hasSafeVideo)
             {
                 <div class="card border rounded-3 bg-dark text-white shadow-sm mb-4 overflow-hidden">
                     <div class="card-body p-0">
-                        @if (!string.IsNullOrEmpty(youtubeEmbedUrl))
-                        {
-                            <div class="ratio ratio-16x9">
-                                <iframe src="@youtubeEmbedUrl" title="@Model.LessonTitle" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
-                            </div>
-                        }
-                        else if (isDirectVideoFile)
-                        {
-                            <div class="p-2 bg-black">
-                                <video id="lessonVideoPlayer" controls class="w-100 rounded" style="max-height: 500px;" preload="metadata">
-                                    <source src="@safeVideoUrl" />
-                                    Your browser does not support the video tag.
-                                </video>
-                            </div>
-                        }
-                        else
-                        {
-                            <div class="p-4 text-center bg-dark">
-                                <i class="bi bi-camera-reels text-warning fs-1 d-block mb-3"></i>
-                                <h5 class="fw-bold text-white mb-2">Video Lecture Available</h5>
-                                <p class="text-secondary small mb-3">This lesson includes an external streaming video resource.</p>
-                                <a href="@safeVideoUrl" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm px-4">
-                                    <i class="bi bi-box-arrow-up-right me-1"></i> Open Video Resource
-                                </a>
-                            </div>
-                        }
+                        <div class="p-2 bg-black">
+                            <video id="lessonVideoPlayer" controls class="w-100 rounded" style="max-height: 500px;" preload="metadata">
+                                <source src="@safeVideoUrl" />
+                                Your browser does not support the video tag.
+                            </video>
+                        </div>
                     </div>
                 </div>
             }

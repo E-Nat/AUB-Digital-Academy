@@ -50,7 +50,7 @@
                                     </td>
                                     <td class="pe-4 text-end">
                                         @{
-                                            var safeBookUrl = HtmlSanitizer.SanitizeResourceUrl(book.FileUrl);
+                                            var safeBookUrl = AUBDigitalAcademy.Services.Implementations.BookStorageService.NormalizeInternalBookPdfUrl(book.FileUrl);
                                         }
                                         @if (!string.IsNullOrEmpty(safeBookUrl))
                                         {

@@ -4,10 +4,7 @@
     ViewData["Title"] = $"{Model.Title} - {Model.CourseTitle}";
     ViewData["ActivePage"] = "Courses";
 
-    string? safeFileUrl = HtmlSanitizer.SanitizeResourceUrl(Model.FileUrl);
-
-    bool isPdf = string.Equals(Model.FileType, "PDF", StringComparison.OrdinalIgnoreCase) ||
-        (!string.IsNullOrEmpty(safeFileUrl) && safeFileUrl.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase));
+    string? safeFileUrl = AUBDigitalAcademy.Services.Implementations.BookStorageService.NormalizeInternalBookPdfUrl(Model.FileUrl);
 }
 
 @section Styles {
@@ -77,33 +74,17 @@
                 <div class="card-body p-0">
                     @if (!string.IsNullOrEmpty(safeFileUrl))
                     {
-                        @if (isPdf)
-                        {
-                            <div class="p-2 bg-light border-bottom d-flex align-items-center justify-content-between">
-                                <small class="text-muted"><i class="bi bi-file-earmark-pdf me-1 text-danger"></i>Interactive PDF Viewer</small>
-                                <a href="@safeFileUrl" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">
-                                    <i class="bi bi-arrows-fullscreen me-1"></i>Full Screen
-                                </a>
-                            </div>
-                            <div class="ratio" style="height: 750px;">
-                                <iframe src="@(safeFileUrl)#toolbar=1&navpanes=0" title="@Model.Title" class="w-100 h-100 border-0">
-                                    <p>Your browser does not support inline PDF viewing. <a href="@safeFileUrl" target="_blank" rel="noopener noreferrer">Click here to view or download the book.</a></p>
-                                </iframe>
-                            </div>
-                        }
-                        else
-                        {
-                            <div class="p-5 text-center bg-light">
-                                <i class="bi bi-book text-primary fs-1 d-block mb-3"></i>
-                                <h4 class="fw-bold text-dark">@Model.Title</h4>
-                                <p class="text-secondary max-w-lg mx-auto mb-4">
-                                    This book or academic resource is available via an external digital library link. Click the button below to access or download the reading material.
-                                </p>
-                                <a href="@safeFileUrl" target="_blank" rel="noopener noreferrer" class="btn btn-primary px-4 py-2 fw-semibold">
-                                    <i class="bi bi-box-arrow-up-right me-2"></i>Open Reading Resource
-                                </a>
-                            </div>
-                        }
+                        <div class="p-2 bg-light border-bottom d-flex align-items-center justify-content-between">
+                            <small class="text-muted"><i class="bi bi-file-earmark-pdf me-1 text-danger"></i>Interactive PDF Viewer</small>
+                            <a href="@safeFileUrl" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">
+                                <i class="bi bi-arrows-fullscreen me-1"></i>Full Screen
+                            </a>
+                        </div>
+                        <div class="ratio" style="height: 750px;">
+                            <iframe src="@(safeFileUrl)#toolbar=1&navpanes=0" title="@Model.Title" class="w-100 h-100 border-0">
+                                <p>Your browser does not support inline PDF viewing. <a href="@safeFileUrl" target="_blank" rel="noopener noreferrer">Click here to view or download the PDF book.</a></p>
+                            </iframe>
+                        </div>
                     }
                     else
                     {

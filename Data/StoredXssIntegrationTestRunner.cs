@@ -258,7 +258,7 @@ public static class StoredXssIntegrationTestRunner
                     tempChapterId.Value,
                     "Lesson 1: Sanitized Write",
                     maliciousCreateHtml,
-                    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                    "/Student/Video/lesson1-sanitized.mp4",
                     1,
                     course.Id);
 
@@ -274,11 +274,20 @@ public static class StoredXssIntegrationTestRunner
                     tempChapterId.Value,
                     course.Id);
 
+                var externalVideoUpdate = await curriculumService.UpdateLessonAsync(
+                    createdItemId,
+                    "Lesson 1: Sanitized Write",
+                    "<p>Updated</p>",
+                    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                    1,
+                    tempChapterId.Value,
+                    course.Id);
+
                 var goodUpdate = await curriculumService.UpdateLessonAsync(
                     createdItemId,
                     "Lesson 1: Sanitized Write",
                     "<p>Updated <strong>content</strong></p><a href=\"javascript:alert(1)\" onclick=\"alert(2)\">BadLink</a>",
-                    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                    "/Student/Video/lesson1-updated.mp4",
                     1,
                     tempChapterId.Value,
                     course.Id);
@@ -290,13 +299,14 @@ public static class StoredXssIntegrationTestRunner
                           && !dbLessonAfterCreate.ContentHtml.Contains("<script", StringComparison.OrdinalIgnoreCase)
                           && !dbLessonAfterCreate.ContentHtml.Contains("onerror", StringComparison.OrdinalIgnoreCase)
                           && !badVideoUpdate.IsSuccess
+                          && !externalVideoUpdate.IsSuccess
                           && goodUpdate.IsSuccess
                           && dbLessonAfterUpdate?.ContentHtml != null
                           && dbLessonAfterUpdate.ContentHtml.Contains("<strong>content</strong>", StringComparison.Ordinal)
                           && !dbLessonAfterUpdate.ContentHtml.Contains("javascript:", StringComparison.OrdinalIgnoreCase)
                           && !dbLessonAfterUpdate.ContentHtml.Contains("onclick", StringComparison.OrdinalIgnoreCase);
 
-                Assert(ok, "Test 5: Lesson Write Boundary Sanitization", $"Create & Update sanitized DB HTML; rejected bad VideoUrl='{badVideoUpdate.Message}'.");
+                Assert(ok, "Test 5: Lesson Write Boundary Sanitization", $"Create & Update sanitized DB HTML; rejected bad/external VideoUrl='{badVideoUpdate.Message}'.");
             }
 
             // -----------------------------------------------------------------
@@ -376,6 +386,24 @@ public static class StoredXssIntegrationTestRunner
                     FileType = "PDF"
                 });
 
+                var externalBookCreate = await curriculumService.CreateBookAsync(new BookCreateViewModel
+                {
+                    ChapterId = tempChapterId.Value,
+                    CourseId = course.Id,
+                    Title = "External URL Book",
+                    FileUrl = "https://example.com/books/external.pdf",
+                    FileType = "PDF"
+                });
+
+                var nonPdfBookCreate = await curriculumService.CreateBookAsync(new BookCreateViewModel
+                {
+                    ChapterId = tempChapterId.Value,
+                    CourseId = course.Id,
+                    Title = "Non-PDF Book",
+                    FileUrl = "/Student/BookFile/notes.docx",
+                    FileType = "DOCX"
+                });
+
                 bool badThumbRejected = false;
                 try
                 {
@@ -418,12 +446,14 @@ public static class StoredXssIntegrationTestRunner
                     : string.Empty;
 
                 bool ok = !badBookCreate.IsSuccess
+                          && !externalBookCreate.IsSuccess
+                          && !nonPdfBookCreate.IsSuccess
                           && badThumbRejected
                           && bookVm != null
                           && string.IsNullOrEmpty(bookVm.FileUrl)
                           && !renderedBookHtml.Contains("javascript:alert", StringComparison.OrdinalIgnoreCase);
 
-                Assert(ok, "Test 7: Book & Course Thumbnail URL Protection", "Rejected javascript: URLs on write and stripped legacy Book.FileUrl on read/render.");
+                Assert(ok, "Test 7: Book & Course Thumbnail URL Protection", "Rejected javascript:, external URL, and non-PDF book writes; stripped legacy Book.FileUrl on read/render.");
             }
 
             // -----------------------------------------------------------------
@@ -520,7 +550,7 @@ public static class StoredXssIntegrationTestRunner
                     tempChapterId.Value,
                     "Lesson 3: Normal Educational Content",
                     "<h3>Clean Architecture</h3><p>Separation of concerns with <strong>ASP.NET Core</strong>.</p>",
-                    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                    "/Student/Video/clean-architecture.mp4",
                     4,
                     course.Id);
 
@@ -533,9 +563,10 @@ public static class StoredXssIntegrationTestRunner
                           && normalVm != null
                           && renderedNormal.Contains("<h3>Clean Architecture</h3>", StringComparison.Ordinal)
                           && renderedNormal.Contains("<strong>ASP.NET Core</strong>", StringComparison.Ordinal)
-                          && renderedNormal.Contains("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", StringComparison.Ordinal);
+                          && renderedNormal.Contains("/Student/Video/clean-architecture.mp4", StringComparison.Ordinal)
+                          && !renderedNormal.Contains("youtube", StringComparison.OrdinalIgnoreCase);
 
-                Assert(ok, "Test 10: Normal Lesson & Course Rendering", "Legitimate lesson HTML and YouTube embed rendered intact.");
+                Assert(ok, "Test 10: Normal Lesson & Course Rendering", "Legitimate lesson HTML and internal uploaded video rendered intact without external embeds.");
             }
         }
         catch (Exception ex)

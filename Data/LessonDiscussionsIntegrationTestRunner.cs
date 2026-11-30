@@ -157,7 +157,7 @@ public static class LessonDiscussionsIntegrationTestRunner
         var lesson = new Lesson
         {
             CourseItemId = item.Id,
-            VideoUrl = "https://example.com/video1.mp4",
+            VideoUrl = "/Student/Video/video1.mp4",
             ContentHtml = "<p>Introduction lesson content</p>"
         };
         db.Lessons.Add(lesson);

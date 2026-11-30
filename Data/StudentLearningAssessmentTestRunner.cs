@@ -112,7 +112,7 @@ public static class StudentLearningAssessmentTestRunner
             {
                 CourseItemId = firstLessonItem.Id,
                 ContentHtml = "<p>Welcome to Full-Stack Web Engineering. This lesson introduces core web principles.</p>",
-                VideoUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+                VideoUrl = "/Student/Video/cs301-intro.mp4"
             };
             context.Lessons.Add(lessonRecord);
             await context.SaveChangesAsync();
@@ -167,10 +167,19 @@ public static class StudentLearningAssessmentTestRunner
             var bookEntity = new Book
             {
                 CourseItemId = bookItem.Id,
-                FileUrl = "https://example.com/books/architecture.pdf",
+                FileUrl = "/Student/BookFile/architecture.pdf",
+                FileType = "PDF",
                 FileSize = 5242880
             };
             context.Books.Add(bookEntity);
+            await context.SaveChangesAsync();
+        }
+        else if (bookItem.Book != null &&
+                 (string.IsNullOrWhiteSpace(AUBDigitalAcademy.Services.Implementations.BookStorageService.NormalizeInternalBookPdfUrl(bookItem.Book.FileUrl)) ||
+                  !string.Equals(bookItem.Book.FileType, "PDF", StringComparison.OrdinalIgnoreCase)))
+        {
+            bookItem.Book.FileUrl = "/Student/BookFile/architecture.pdf";
+            bookItem.Book.FileType = "PDF";
             await context.SaveChangesAsync();
         }
 
@@ -1024,7 +1033,7 @@ public static class StudentLearningAssessmentTestRunner
             CourseId = cs301.Id,
             ChapterId = chapter.Id,
             Title = "Modern Operating Systems Manual",
-            FileUrl = "https://example.com/books/mos.pdf",
+            FileUrl = "/Student/BookFile/mos.pdf",
             FileSize = 4194304,
             Position = 40
         };
@@ -1338,8 +1347,206 @@ public static class StudentLearningAssessmentTestRunner
         passed++;
         Console.WriteLine("[PASS] Test 28: Download Security: All 4 routes block soft-deleted files, preserve physical files, enforce ownership/authorization, and restore cleanly via RestoreFile.");
 
+        // -------------------------------------------------------------
+        // TEST 29: PDF-Only Uploaded Book/Resource (No External URL, Device Upload, Authorized Stream & Cleanup)
+        // -------------------------------------------------------------
+        var bookStorageService = services.GetRequiredService<IBookStorageService>();
+        var sanitizer29 = services.GetRequiredService<IHtmlSanitizationService>();
+        var videoStorageService29 = services.GetRequiredService<IVideoStorageService>();
+
+        AUBDigitalAcademy.Controllers.AcademicController BuildAcademicCtrl29(User u)
+        {
+            var ctrl = new AUBDigitalAcademy.Controllers.AcademicController(
+                courseService,
+                context,
+                userManager,
+                loggerFactory.CreateLogger<AUBDigitalAcademy.Controllers.AcademicController>(),
+                curriculumService,
+                sanitizer29,
+                videoStorageService29,
+                bookStorageService);
+            var claims = new List<System.Security.Claims.Claim>
+            {
+                new(System.Security.Claims.ClaimTypes.NameIdentifier, u.Id),
+                new(System.Security.Claims.ClaimTypes.Name, u.UserName!),
+                new(System.Security.Claims.ClaimTypes.Role, "Teacher")
+            };
+            ctrl.ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext
+            {
+                HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext
+                {
+                    User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(claims, "TestAuth"))
+                }
+            };
+            ctrl.TempData = new Microsoft.AspNetCore.Mvc.ViewFeatures.TempDataDictionary(ctrl.ControllerContext.HttpContext, new TestPhase4TempDataProvider());
+            return ctrl;
+        }
+
+        var academicCtrl29 = BuildAcademicCtrl29(teacherUser);
+        var bookChapter29 = cs301.Chapters.FirstOrDefault() ?? throw new Exception("CS301 chapter missing for Test 29.");
+
+        // 29a. External URL without uploaded PDF must be rejected
+        await academicCtrl29.CreateBook(new BookCreateViewModel
+        {
+            CourseId = cs301.Id,
+            ChapterId = bookChapter29.Id,
+            Title = "Rejected External Book 29",
+            FileUrl = "https://example.com/external.pdf",
+            FileType = "PDF"
+        });
+        if (academicCtrl29.TempData["ErrorMessage"] == null ||
+            await context.Books.AnyAsync(b => b.CourseItem.Title == "Rejected External Book 29"))
+        {
+            throw new Exception("CreateBook should reject external URLs when no PDF file is uploaded.");
+        }
+
+        // 29b. Non-PDF extension (.docx) must be rejected
+        academicCtrl29.TempData.Clear();
+        using (var docxStream29 = new MemoryStream(Encoding.UTF8.GetBytes("%PDF-1.4\npretend docx\n")))
+        {
+            var docxFile29 = new FormFile(docxStream29, 0, docxStream29.Length, "BookFile", "notes.docx")
+            {
+                Headers = new HeaderDictionary(),
+                ContentType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            };
+            await academicCtrl29.CreateBook(new BookCreateViewModel
+            {
+                CourseId = cs301.Id,
+                ChapterId = bookChapter29.Id,
+                Title = "Rejected Docx Book 29",
+                BookFile = docxFile29,
+                FileType = "PDF"
+            });
+        }
+        if (academicCtrl29.TempData["ErrorMessage"] == null ||
+            await context.Books.AnyAsync(b => b.CourseItem.Title == "Rejected Docx Book 29"))
+        {
+            throw new Exception("CreateBook should reject non-PDF file extensions (.docx).");
+        }
+
+        // 29c. Spoofed .pdf with MZ executable magic bytes must be rejected
+        academicCtrl29.TempData.Clear();
+        using (var spoofPdfStream29 = new MemoryStream(new byte[] { 0x4D, 0x5A, 0x90, 0x00, 0x03, 0x00 }))
+        {
+            var spoofPdfFile29 = new FormFile(spoofPdfStream29, 0, spoofPdfStream29.Length, "BookFile", "spoof.pdf")
+            {
+                Headers = new HeaderDictionary(),
+                ContentType = "application/pdf"
+            };
+            await academicCtrl29.CreateBook(new BookCreateViewModel
+            {
+                CourseId = cs301.Id,
+                ChapterId = bookChapter29.Id,
+                Title = "Rejected Spoofed PDF 29",
+                BookFile = spoofPdfFile29,
+                FileType = "PDF"
+            });
+        }
+        if (academicCtrl29.TempData["ErrorMessage"] == null ||
+            await context.Books.AnyAsync(b => b.CourseItem.Title == "Rejected Spoofed PDF 29"))
+        {
+            throw new Exception("CreateBook should reject spoofed .pdf files without %PDF header.");
+        }
+
+        // 29d. Valid PDF device upload must succeed, store under App_Data/Uploads/Books, stream via authorized endpoint, and delete cleanly
+        academicCtrl29.TempData.Clear();
+        byte[] validBookPdfBytes29 = Encoding.ASCII.GetBytes("%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n");
+        using (var validPdfStream29 = new MemoryStream(validBookPdfBytes29))
+        {
+            var validPdfFile29 = new FormFile(validPdfStream29, 0, validBookPdfBytes29.Length, "BookFile", "course_handbook.pdf")
+            {
+                Headers = new HeaderDictionary(),
+                ContentType = "application/pdf"
+            };
+            await academicCtrl29.CreateBook(new BookCreateViewModel
+            {
+                CourseId = cs301.Id,
+                ChapterId = bookChapter29.Id,
+                Title = "Phase4 Uploaded PDF Book 29",
+                BookFile = validPdfFile29,
+                FileType = "PDF"
+            });
+        }
+
+        var uploadedBook29 = await context.Books
+            .AsNoTracking()
+            .Where(b => b.CourseItem.Title == "Phase4 Uploaded PDF Book 29")
+            .OrderByDescending(b => b.Id)
+            .FirstOrDefaultAsync()
+            ?? throw new Exception("Valid PDF book upload failed to persist Book record.");
+
+        if (!string.Equals(uploadedBook29.FileType, "PDF", StringComparison.OrdinalIgnoreCase) ||
+            string.IsNullOrWhiteSpace(uploadedBook29.FileUrl) ||
+            !uploadedBook29.FileUrl.StartsWith("/Student/BookFile/", StringComparison.OrdinalIgnoreCase) ||
+            !uploadedBook29.FileUrl.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new Exception($"Unexpected uploaded book metadata: FileType={uploadedBook29.FileType}, FileUrl={uploadedBook29.FileUrl}");
+        }
+
+        var uploadedBookFileName29 = Path.GetFileName(uploadedBook29.FileUrl);
+        var physBook29 = bookStorageService.GetBookPhysicalPath(uploadedBookFileName29)
+            ?? throw new Exception("Uploaded PDF physical path not found by BookStorageService.");
+        if (!File.Exists(physBook29.FullPath))
+            throw new Exception("Uploaded PDF file does not exist on disk.");
+
+        AUBDigitalAcademy.Controllers.StudentController BuildBookStreamCtrl29(string userId, string userName, string role = "Student")
+        {
+            var ctrl = new AUBDigitalAcademy.Controllers.StudentController(
+                enrollmentService,
+                courseService,
+                curriculumService,
+                storageService,
+                userManager,
+                context,
+                loggerFactory.CreateLogger<AUBDigitalAcademy.Controllers.StudentController>(),
+                sanitizer29,
+                null,
+                videoStorageService29,
+                null,
+                bookStorageService);
+            var claims = new List<System.Security.Claims.Claim>
+            {
+                new(System.Security.Claims.ClaimTypes.NameIdentifier, userId),
+                new(System.Security.Claims.ClaimTypes.Name, userName),
+                new(System.Security.Claims.ClaimTypes.Role, role)
+            };
+            ctrl.ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext
+            {
+                HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext
+                {
+                    User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(claims, "TestAuth"))
+                }
+            };
+            ctrl.TempData = new Microsoft.AspNetCore.Mvc.ViewFeatures.TempDataDictionary(ctrl.ControllerContext.HttpContext, new TestPhase4TempDataProvider());
+            return ctrl;
+        }
+
+        var authStreamCtrl29 = BuildBookStreamCtrl29(studentUser.Id, studentUser.UserName!);
+        var streamResult29 = await authStreamCtrl29.StreamBookFile(uploadedBookFileName29);
+        if (streamResult29 is not Microsoft.AspNetCore.Mvc.PhysicalFileResult pdfFileResult29 ||
+            !string.Equals(pdfFileResult29.ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new Exception($"Authorized StreamBookFile did not return PhysicalFileResult(application/pdf), got {streamResult29.GetType().Name}.");
+        }
+
+        var unauthStreamCtrl29 = BuildBookStreamCtrl29("unenrolled-student-29", "unenrolled29@aub.com");
+        var unauthResult29 = await unauthStreamCtrl29.StreamBookFile(uploadedBookFileName29);
+        if (unauthResult29 is not Microsoft.AspNetCore.Mvc.ForbidResult)
+        {
+            throw new Exception($"Unauthorized StreamBookFile was not denied with ForbidResult, got {unauthResult29.GetType().Name}.");
+        }
+
+        await academicCtrl29.DeleteBook(uploadedBook29.CourseItemId, cs301.Id, bookChapter29.Id);
+        if (File.Exists(physBook29.FullPath))
+            throw new Exception("DeleteBook failed to delete physical PDF file from disk.");
+        if (await context.Books.AnyAsync(b => b.Id == uploadedBook29.Id))
+            throw new Exception("DeleteBook failed to remove Book record from database.");
+
+        passed++;
+        Console.WriteLine("[PASS] Test 29: PDF-Only Resource/Book Upload: External URLs, .docx, and spoofed .pdf rejected; valid PDF stored, streamed to enrolled student, denied to unenrolled user, and deleted cleanly.");
+
         Console.WriteLine("\n=================================================================");
-        Console.WriteLine($"🎉 PHASE 4 INTEGRATION SUITE COMPLETE: {passed}/28 TESTS PASSED (100% SUCCESS)");
+        Console.WriteLine($"🎉 PHASE 4 INTEGRATION SUITE COMPLETE: {passed}/29 TESTS PASSED (100% SUCCESS)");
         Console.WriteLine("=================================================================\n");
         }
         finally
