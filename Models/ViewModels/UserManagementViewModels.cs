@@ -31,6 +31,8 @@ public class UserListViewModel
     public string Role { get; set; } = string.Empty;
     public string? Avatar { get; set; }
     public bool IsActive { get; set; }
+    public DateTime? DateOfBirth { get; set; }
+    public int? YearOfStudy { get; set; }
     public DateTime CreatedAt { get; set; }
     public int RelevantCount { get; set; }
     public string RelevantCountLabel { get; set; } = string.Empty;
@@ -81,6 +83,14 @@ public class CreateUserViewModel
 
     [Display(Name = "Account Status")]
     public bool IsActive { get; set; } = true;
+
+    [DataType(DataType.Date)]
+    [Display(Name = "Date of Birth")]
+    public DateTime? DateOfBirth { get; set; }
+
+    [Range(1, 8, ErrorMessage = "Year of Study must be between 1 and 8.")]
+    [Display(Name = "Year of Study")]
+    public int? YearOfStudy { get; set; }
 }
 
 public class EditUserViewModel
@@ -112,6 +122,14 @@ public class EditUserViewModel
 
     [Display(Name = "Account Status")]
     public bool IsActive { get; set; } = true;
+
+    [DataType(DataType.Date)]
+    [Display(Name = "Date of Birth")]
+    public DateTime? DateOfBirth { get; set; }
+
+    [Range(1, 8, ErrorMessage = "Year of Study must be between 1 and 8.")]
+    [Display(Name = "Year of Study")]
+    public int? YearOfStudy { get; set; }
 }
 
 public class ResetPasswordAdminViewModel
@@ -144,6 +162,8 @@ public class UserDetailsViewModel
     public string Role { get; set; } = string.Empty;
     public string? Avatar { get; set; }
     public bool IsActive { get; set; }
+    public DateTime? DateOfBirth { get; set; }
+    public int? YearOfStudy { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 

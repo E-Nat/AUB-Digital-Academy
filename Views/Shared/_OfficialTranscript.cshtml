@@ -1,0 +1,253 @@
+@model AUBDigitalAcademy.Models.ViewModels.StudentTranscriptViewModel
+
+<div class="transcript-wrapper">
+    <!-- Action Toolbar (Hidden when printing) -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 no-print">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            @if (Model.IsAdminView)
+            {
+                <a href="/Admin/FinalGrades" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+                    <i class="bi bi-arrow-left me-1"></i> Back to Final Grades
+                </a>
+                <a href="/User/Details/@Model.StudentId" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+                    <i class="bi bi-person-badge me-1"></i> Student Profile
+                </a>
+            }
+            else
+            {
+                <a href="/Student/Grades" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+                    <i class="bi bi-table me-1"></i> Assessment Gradebook
+                </a>
+                <a href="/Student/Dashboard" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+                    <i class="bi bi-speedometer2 me-1"></i> Dashboard
+                </a>
+            }
+        </div>
+        @if (Model.IsAdminView)
+        {
+            <a asp-controller="Admin"
+               asp-action="ExportStudentTranscriptPdf"
+               asp-route-studentId="@Model.StudentId"
+               class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold shadow-sm">
+                <i class="bi bi-file-earmark-pdf-fill me-1"></i> Print Official Transcript (PDF)
+            </a>
+        }
+        else
+        {
+            <a asp-controller="Student"
+               asp-action="ExportTranscriptPdf"
+               class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold shadow-sm">
+                <i class="bi bi-file-earmark-pdf-fill me-1"></i> Print Official Transcript (PDF)
+            </a>
+        }
+    </div>
+
+    @if (Model.PendingReleaseCount > 0)
+    {
+        <div class="alert alert-info border-0 shadow-sm d-flex align-items-center gap-2 mb-3 no-print">
+            <i class="bi bi-info-circle-fill fs-5"></i>
+            <span class="small">
+                <strong>@Model.PendingReleaseCount</strong> enrolled course(s) do not yet have published final grades and are excluded from this official transcript.
+            </span>
+        </div>
+    }
+
+    <!-- Printable Official Transcript Document -->
+    <div class="transcript-paper">
+        <div class="transcript-border-inner">
+            <!-- Ornate Gold Corner Brackets -->
+            <div class="transcript-corner transcript-corner-tl" aria-hidden="true"></div>
+            <div class="transcript-corner transcript-corner-tr" aria-hidden="true"></div>
+            <div class="transcript-corner transcript-corner-bl" aria-hidden="true"></div>
+            <div class="transcript-corner transcript-corner-br" aria-hidden="true"></div>
+
+            <!-- Institutional Watermark -->
+            <div class="transcript-watermark" aria-hidden="true">
+                <img src="~/logos/rel_icon.png" alt="" asp-append-version="true" />
+            </div>
+
+            <div class="transcript-content">
+                <!-- Letterhead with AUB Digital Academy Logo & Honor Medal -->
+                <div class="transcript-letterhead">
+                    <div class="transcript-brand">
+                        <img src="~/logos/logo.png" alt="AUB Digital Academy Logo" class="transcript-logo" asp-append-version="true" />
+                        <div>
+                            <div class="transcript-institution">ACLEDA University of Business</div>
+                            <div class="transcript-office">AUB Digital Academy &bull; Office of the Registrar</div>
+                            <div class="text-muted" style="font-size: 0.72rem;">
+                                Ref: <strong class="font-monospace">@Model.TranscriptReferenceCode</strong> &bull;
+                                Issued: <strong>@Model.GeneratedAtUtc.ToString("MMM dd, yyyy")</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Honor Medal Emblem -->
+                    <div class="honor-medal-card">
+                        <div class="honor-medal-emblem" aria-hidden="true">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M12 2L14.39 6.84L19.73 7.62L15.86 11.39L16.77 16.71L12 14.2L7.23 16.71L8.14 11.39L4.27 7.62L9.61 6.84L12 2Z" />
+                                <path d="M8.5 16.9L7 22L12 19.6L17 22L15.5 16.9L12 15.1L8.5 16.9Z" opacity="0.88" />
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="honor-medal-label">Academic Distinction</div>
+                            <div class="honor-medal-title">@Model.HonorTitle</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Title Banner -->
+                <div class="transcript-doc-title-bar">
+                    <h2 class="transcript-doc-title">Official Academic Transcript</h2>
+                </div>
+
+                <!-- Student Identity & Academic Profile Grid -->
+                <div class="transcript-student-grid">
+                    <div>
+                        <div class="transcript-field-label">Student Full Name</div>
+                        <div class="transcript-field-value">@Model.StudentName</div>
+                    </div>
+                    <div>
+                        <div class="transcript-field-label">Student / University ID</div>
+                        <div class="transcript-field-value font-monospace">@(string.IsNullOrWhiteSpace(Model.UniversityId) ? "Not Assigned" : Model.UniversityId)</div>
+                    </div>
+                    <div>
+                        <div class="transcript-field-label">Date of Birth (DOB)</div>
+                        <div class="transcript-field-value">@(Model.DateOfBirth.HasValue ? Model.DateOfBirth.Value.ToString("MMMM dd, yyyy") : "Not Specified")</div>
+                    </div>
+                    <div>
+                        <div class="transcript-field-label">Year of Study</div>
+                        <div class="transcript-field-value">@(Model.YearOfStudy.HasValue ? $"Year {Model.YearOfStudy.Value}" : "Not Specified")</div>
+                    </div>
+                    <div>
+                        <div class="transcript-field-label">Major / Program</div>
+                        <div class="transcript-field-value">@(string.IsNullOrWhiteSpace(Model.PrimaryMajor) ? "General Studies" : Model.PrimaryMajor)</div>
+                    </div>
+                    <div>
+                        <div class="transcript-field-label">Institutional Email</div>
+                        <div class="transcript-field-value">@(string.IsNullOrWhiteSpace(Model.StudentEmail) ? "N/A" : Model.StudentEmail)</div>
+                    </div>
+                    <div>
+                        <div class="transcript-field-label">Courses Completed / Enrolled</div>
+                        <div class="transcript-field-value">@Model.ReleasedGradesCount / @Model.EnrolledCoursesCount</div>
+                    </div>
+                    <div>
+                        <div class="transcript-field-label">Date of Issue (UTC)</div>
+                        <div class="transcript-field-value">@Model.GeneratedAtUtc.ToString("MMM dd, yyyy HH:mm")</div>
+                    </div>
+                </div>
+
+                <!-- Summary Strip -->
+                <div class="transcript-summary-strip">
+                    <div class="transcript-summary-box">
+                        <div class="transcript-summary-num">@Model.ReleasedGradesCount</div>
+                        <div class="transcript-summary-lbl">Released Courses</div>
+                    </div>
+                    <div class="transcript-summary-box">
+                        <div class="transcript-summary-num text-success">@Model.PassedCoursesCount</div>
+                        <div class="transcript-summary-lbl">Passed Courses</div>
+                    </div>
+                    <div class="transcript-summary-box">
+                        <div class="transcript-summary-num">@Model.OverallAveragePercentage%</div>
+                        <div class="transcript-summary-lbl">Overall Average</div>
+                    </div>
+                    <div class="transcript-summary-box">
+                        <div class="transcript-summary-num">50%</div>
+                        <div class="transcript-summary-lbl">Pass Threshold</div>
+                    </div>
+                </div>
+
+                <!-- Official Course Results Table -->
+                @if (Model.Records.Any())
+                {
+                    <table class="transcript-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 11%;">Code</th>
+                                <th style="width: 27%;">Course Title</th>
+                                <th style="width: 14%;">Semester</th>
+                                <th style="width: 16%;">Instructor</th>
+                                <th style="width: 11%;">Raw Score</th>
+                                <th style="width: 9%;">Percent</th>
+                                <th style="width: 12%;">Standing</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var r in Model.Records)
+                            {
+                                <tr>
+                                    <td class="fw-bold font-monospace">@r.CourseCode</td>
+                                    <td>
+                                        <div class="fw-semibold">@r.CourseTitle</div>
+                                        <div class="text-muted" style="font-size: 0.72rem;">@r.MajorName</div>
+                                        @if (!string.IsNullOrWhiteSpace(r.Remarks))
+                                        {
+                                            <div class="text-muted fst-italic" style="font-size: 0.7rem;">Note: @r.Remarks</div>
+                                        }
+                                    </td>
+                                    <td>@r.SemesterName</td>
+                                    <td>@r.InstructorName</td>
+                                    <td class="fw-semibold">@r.Score / @r.MaxScore</td>
+                                    <td class="fw-bold">@r.Percentage%</td>
+                                    <td>
+                                        @if (r.IsPassed)
+                                        {
+                                            <span class="transcript-status-pill transcript-status-pass">PASSED</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="transcript-status-pill transcript-status-fail">FAILED</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="4" class="text-end">Cumulative Unweighted Summary (@Model.PassedCoursesCount / @Model.ReleasedGradesCount Passed)</td>
+                                <td>&mdash;</td>
+                                <td>@Model.OverallAveragePercentage%</td>
+                                <td>@(Model.PassedCoursesCount == Model.ReleasedGradesCount ? "PASSING" : "REVIEW")</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                }
+                else
+                {
+                    <div class="text-center p-4 border rounded mb-4" style="background: #f8fafc;">
+                        <i class="bi bi-award fs-2 d-block mb-2 text-secondary"></i>
+                        <div class="fw-bold">No Released Final Course Grades Yet</div>
+                        <div class="text-muted small">Official final grades will appear here once published by faculty or the Office of the Registrar.</div>
+                    </div>
+                }
+
+                <!-- Official Signatures & Gold Honor Seal -->
+                <div class="transcript-footer">
+                    <div class="transcript-signature-box">
+                        <div class="transcript-signature-line"></div>
+                        <div class="transcript-signature-title">Dean of Academic Affairs</div>
+                        <div class="transcript-signature-sub">ACLEDA University of Business</div>
+                    </div>
+
+                    <div class="transcript-seal-stamp">
+                        <div class="transcript-seal-ring" aria-label="Official AUB Honor Seal">
+                            <i class="bi bi-award-fill fs-3 text-warning"></i>
+                            <span style="font-size: 0.56rem; font-weight: 800; letter-spacing: 0.08em;">AUB SEAL</span>
+                        </div>
+                    </div>
+
+                    <div class="transcript-signature-box">
+                        <div class="transcript-signature-line"></div>
+                        <div class="transcript-signature-title">University Registrar</div>
+                        <div class="transcript-signature-sub">Ref: @Model.TranscriptReferenceCode</div>
+                    </div>
+                </div>
+
+                <div class="transcript-policy-note">
+                    <strong>Grading Standard:</strong> Evaluations follow AUB Digital Academy policy — raw scores and percentages with a <strong>50% minimum passing threshold (Pass / Fail)</strong>.
+                    This transcript is digitally generated by AUB Digital Academy on @Model.GeneratedAtUtc.ToString("MMMM dd, yyyy 'at' HH:mm 'UTC'").
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

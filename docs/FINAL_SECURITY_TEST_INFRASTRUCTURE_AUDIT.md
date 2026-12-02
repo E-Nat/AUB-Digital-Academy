@@ -1,7 +1,10 @@
 # AUB Digital Academy — Final Security & Test Infrastructure Audit
 
-> **Audit Date:** 2026-11-27  
+> **Audit Date:** 2026-11-27 | **Latest Status Sync:** 2026-12-03  
 > **Scope:** Application Security Hardening (`TASK-P0-01`–`TASK-P0-06`, `TASK-P1-02`, `TASK-P1-03`), Navigation Cleanup (`Phase 1` & `Phase 2`), and Enrollment Test Database Isolation & Concurrency (`Batches 4D`–`6`)
+
+> [!NOTE]
+> **2026-12-03 Infrastructure Update:** The testing recommendations in Section 13 (migrating all runners into a dedicated xUnit project and adding `WebApplicationFactory` HTTP pipeline / `[Authorize]` / CSRF tests) have since been **completed** in `tests/AUBDigitalAcademy.Tests` (`66/66` passing via `dotnet test AUBDigitalAcademy.slnx`, across 15 EF Core migrations). Multi-instance distributed stores (Redis + polling leader coordination) remain the primary requirement before horizontal scaling. See [`WORK_PROGRESS.md`](../WORK_PROGRESS.md).
 
 ---
 

@@ -10,11 +10,4 @@ document.addEventListener('DOMContentLoaded', function () {
             console.log('Dashboard timeframe filter selected:', selected);
         });
     }
-
-    const exportBtn = document.getElementById('exportReportBtn');
-    if (exportBtn && !exportBtn.getAttribute('onclick')) {
-        exportBtn.addEventListener('click', function () {
-            window.print();
-        });
-    }
 });

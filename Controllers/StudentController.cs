@@ -28,6 +28,8 @@ public class StudentController : Controller
     private readonly IVideoStorageService? _videoStorageService;
     private readonly IBookStorageService? _bookStorageService;
     private readonly IDiscussionService? _discussionService;
+    private readonly IFinalGradeService? _finalGradeService;
+    private readonly IPdfReportService? _pdfReportService;
 
     public StudentController(
         IEnrollmentService enrollmentService,
@@ -77,7 +79,9 @@ public class StudentController : Controller
         IMemoryCache? memoryCache = null,
         IVideoStorageService? videoStorageService = null,
         IDiscussionService? discussionService = null,
-        IBookStorageService? bookStorageService = null)
+        IBookStorageService? bookStorageService = null,
+        IFinalGradeService? finalGradeService = null,
+        IPdfReportService? pdfReportService = null)
     {
         _enrollmentService = enrollmentService;
         _courseService = courseService;
@@ -91,6 +95,8 @@ public class StudentController : Controller
         _videoStorageService = videoStorageService;
         _discussionService = discussionService;
         _bookStorageService = bookStorageService;
+        _finalGradeService = finalGradeService;
+        _pdfReportService = pdfReportService;
     }
 
     /// <summary>
@@ -1420,5 +1426,43 @@ public class StudentController : Controller
         ViewData["Title"] = "My Grades & Academic Records";
         ViewData["ActivePage"] = "Grades";
         return View("Grades", model);
+    }
+
+    [HttpGet]
+    [Authorize(Roles = "Student,Admin")]
+    [Route("Student/Transcript")]
+    public async Task<IActionResult> Transcript()
+    {
+        var currentUserId = _userManager.GetUserId(User);
+        if (string.IsNullOrEmpty(currentUserId)) return Challenge();
+
+        var service = _finalGradeService ?? new AUBDigitalAcademy.Services.Implementations.FinalGradeService(
+            _context,
+            new LoggerFactory().CreateLogger<AUBDigitalAcademy.Services.Implementations.FinalGradeService>());
+
+        var model = await service.GetStudentTranscriptAsync(currentUserId);
+
+        ViewData["Title"] = "Official Final Grades & Transcript";
+        ViewData["ActivePage"] = "Transcript";
+        return View("Transcript", model);
+    }
+
+    [HttpGet]
+    [Authorize(Roles = "Student,Admin")]
+    [Route("Student/ExportTranscriptPdf")]
+    public async Task<IActionResult> ExportTranscriptPdf()
+    {
+        var currentUserId = _userManager.GetUserId(User);
+        if (string.IsNullOrEmpty(currentUserId)) return Challenge();
+
+        var service = _finalGradeService ?? new AUBDigitalAcademy.Services.Implementations.FinalGradeService(
+            _context,
+            new LoggerFactory().CreateLogger<AUBDigitalAcademy.Services.Implementations.FinalGradeService>());
+
+        var model = await service.GetStudentTranscriptAsync(currentUserId);
+        var pdfService = _pdfReportService ?? new AUBDigitalAcademy.Services.Implementations.PdfReportService();
+        var bytes = pdfService.GenerateTranscriptPdf(model);
+        var safeId = string.IsNullOrWhiteSpace(model.UniversityId) ? currentUserId : model.UniversityId;
+        return File(bytes, "application/pdf", $"aub-transcript-{safeId}.pdf");
     }
 }

@@ -127,6 +127,10 @@
                                 <div class="nav-icon-tile"><i class="bi bi-clipboard-data-fill"></i></div>
                                 <span class="nav-label">Grades</span>
                             </a>
+                            <a href="/Teacher/FinalGrades" class="nav-link-item @(IsActiveRoute("FinalGrades", "/Teacher/FinalGrades") ? "active" : "")" title="Final Grades" data-bs-toggle="tooltip" data-bs-placement="right">
+                                <div class="nav-icon-tile"><i class="bi bi-award-fill"></i></div>
+                                <span class="nav-label">Final Grades</span>
+                            </a>
                         </div>
 
                         <div class="sidebar-divider" aria-hidden="true"></div>
@@ -157,6 +161,10 @@
                             <a href="/Student/Grades" class="nav-link-item @(IsActiveRoute("Grades", $"/{userRole}/Grades") ? "active" : "")" title="Grades" data-bs-toggle="tooltip" data-bs-placement="right">
                                 <div class="nav-icon-tile"><i class="bi bi-clipboard-data-fill"></i></div>
                                 <span class="nav-label">Grades</span>
+                            </a>
+                            <a href="/Student/Transcript" class="nav-link-item @(IsActiveRoute("Transcript", "/Student/Transcript") ? "active" : "")" title="Official Transcript" data-bs-toggle="tooltip" data-bs-placement="right">
+                                <div class="nav-icon-tile"><i class="bi bi-award-fill"></i></div>
+                                <span class="nav-label">Transcript</span>
                             </a>
                         </div>
 

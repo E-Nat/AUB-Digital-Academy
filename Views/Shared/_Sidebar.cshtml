@@ -74,6 +74,10 @@
             <div class="admin-nav-icon-tile"><i class="bi bi-clipboard-check-fill" aria-hidden="true"></i></div>
             <span class="admin-nav-label">Exam &amp; Quiz</span>
         </a>
+        <a href="/Admin/FinalGrades" class="admin-nav-item @(IsActiveRoute("/Admin/FinalGrades", new[] { "/teacher/finalgrades" }) ? "active" : "")" title="Final Grades" data-bs-toggle="tooltip" data-bs-placement="right">
+            <div class="admin-nav-icon-tile"><i class="bi bi-award-fill" aria-hidden="true"></i></div>
+            <span class="admin-nav-label">Final Grades</span>
+        </a>
         <a href="/Admin/Enrollments" class="admin-nav-item @(IsActiveRoute("/Admin/Enrollments", new[] { "/enrollment" }) ? "active" : "")" title="Enrollment" data-bs-toggle="tooltip" data-bs-placement="right">
             <div class="admin-nav-icon-tile"><i class="bi bi-person-check-fill" aria-hidden="true"></i></div>
             <span class="admin-nav-label">Enrollment</span>

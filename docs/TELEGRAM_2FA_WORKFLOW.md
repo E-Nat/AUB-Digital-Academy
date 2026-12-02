@@ -1,31 +1,32 @@
 # 🤖 Telegram 2FA & Bot Architecture
 
-This document explains how the Telegram verification system and bot service are designed and integrated within **AUB Digital Academy**.
+This document explains how the Telegram verification system, bot service, and log redaction are designed and integrated within **AUB Digital Academy**.
 
 ---
 
 ## 1. ⚙️ Component Architecture
 
-```
+```text
 ┌─────────────────────────┐          ┌──────────────────────────┐
 │   Telegram Bot Client   │ ◄──────► │  Telegram Bot API (HTTP) │
-│     (@AUBLinkBot)       │          │ api.telegram.org/bot<...│
+│     (@AUBLinkBot)       │          │ api.telegram.org/bot[... │
 └─────────────────────────┘          └─────────────▲────────────┘
                                                    │
                          ┌─────────────────────────┴─────────────┐
-                         │                                       │
-                         │                                       │
-            ┌────────────┴─────────────┐           ┌─────────────┴────────────┐
+                         │   TelegramHttpClientLogger (Redacted) │
+                         └─────────────────────────┬─────────────┘
+                                                   │
+            ┌──────────────────────────┐           ┌─────────────┴────────────┐
             │     ITelegramService     │           │  TelegramPollingService  │
             │   (Outbound Messages)    │           │ (Background Long-Poll)   │
-            │  - SendVerificationCode  │           │ - Processes /start       │
-            │  - SendMessageAsync      │           │ - Processes /link <ID>   │
+            │  - SendVerificationCode  │           │ - Private chats only     │
+            │  - SendPasswordResetCode │           │ - /start link_<token>    │
+            │  - SendGoogleSecurityOtp │           │ - /link <ID>             │
             └────────────▲─────────────┘           └─────────────┬────────────┘
-                         │                                       │
                          │                                       │
             ┌────────────┴───────────────────────────────────────▼────────────┐
             │                     ApplicationDbContext                        │
-            │           (AspNetUsers & TelegramVerificationRequests)          │
+            │ (AspNetUsers, TelegramVerificationRequests, TelegramLinkTokens) │
             └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -33,18 +34,20 @@ This document explains how the Telegram verification system and bot service are 
 
 ## 2. 🔑 Configuration & Secrets
 
-The Telegram Bot token is resolved through configuration priority in `TelegramService.cs`:
-1. `TelegramBot:Token` (.NET User Secrets — recommended for local dev)
-2. `Telegram:BotToken` (`appsettings.json` or `appsettings.Production.json`)
-3. `TELEGRAM_BOT_TOKEN` (Environment variable — recommended for Docker/Cloud)
+The Telegram Bot token is resolved through configuration in `TelegramService.cs`:
+1. `Telegram:BotToken` (`appsettings.json`, `.NET User Secrets`, or Docker `Telegram__BotToken`)
+2. `TELEGRAM_BOT_TOKEN` (Environment variable / `.env`)
 
 ### Viewing / Setting Bot Secrets Locally
 ```powershell
 # Set token in .NET User Secrets
-dotnet user-secrets set "TelegramBot:Token" "<YOUR_TELEGRAM_BOT_TOKEN>" --project "AUB-Digital-Academy-Backend\AUBDigitalAcademy.csproj"
+dotnet user-secrets set "Telegram:BotToken" "<YOUR_TELEGRAM_BOT_TOKEN>" --project "AUBDigitalAcademy.csproj"
 
 # List configured secrets
-dotnet user-secrets list --project "AUB-Digital-Academy-Backend\AUBDigitalAcademy.csproj"
+dotnet user-secrets list --project "AUBDigitalAcademy.csproj"
+
+# Verify live bot connectivity (tokens are redacted in logs)
+dotnet run -- --test-telegram-bot
 ```
 
 ---
@@ -53,10 +56,10 @@ dotnet user-secrets list --project "AUB-Digital-Academy-Backend\AUBDigitalAcadem
 
 | Command | Usage | Behavior |
 |---|---|---|
-| **`/start`** | `/start` | Displays institutional introduction and instructions. |
-| **`/link`** | `/link <StudentID>` | Binds the user's Telegram `ChatId` to their Student ID in the database (`user.TelegramChatId = chatId`). |
-| **`/status`** | `/status` | Shows the user's Chat ID, username, and active connection status. |
-| **`/help`** | `/help` | Explains available commands and IT support email. |
+| **`/start`** | `/start` or `/start link_<token>` | Displays institutional introduction, or atomically claims a single-use SHA-256 `TelegramLinkToken` in a serializable DB transaction to bind `TelegramChatId` (private chats only, without overwriting existing bindings). |
+| **`/link`** | `/link <UniversityID>` | Links the user's private Telegram `ChatId` to their University ID (`TelegramChatId`) if unlinked and eligible. |
+| **`/status`** | `/status` | Shows the user's masked chat/connection status. |
+| **`/help`** | `/help` | Explains available commands and IT support contact. |
 | **`/about`** | `/about` | Overview of ACLEDA University of Business Digital Academy. |
 
 ---
@@ -64,27 +67,27 @@ dotnet user-secrets list --project "AUB-Digital-Academy-Backend\AUBDigitalAcadem
 ## 4. ⏳ Life-Cycle of a Verification Request
 
 1. **Trigger**:
-   * A new student registers at `/Account/Register`, or an unverified student attempts to log in at `/Account/Login`.
+   * **Registration (`/Account/Register`)**: Creates the student with `IsTelegramVerified = false` and `TelegramChatId = null`, sets a time-limited DataProtection `AUB_PendingVerification` cookie, and routes to `/Account/LinkTelegram`. No OTP is sent until a private Telegram chat is linked.
+   * **Web / API / Google OAuth Login**: Enforces active status, lockout, and linked `TelegramChatId` before issuing an OTP challenge.
+   * **Password Reset (`RST:`) & Google Link/Unlink Step-Up (`GLK:` / `GUL:`)**: Uses purpose-isolated prefixes in `TelegramVerificationRequests` so challenges cannot be cross-reused.
 2. **Generation**:
    * A 6-digit code is created using `RandomNumberGenerator.GetInt32(100000, 1000000)`.
    * A record is inserted into `TelegramVerificationRequests`:
      * `ExpiresAt`: Set to 10 minutes from creation.
      * `MaxAttempts`: Set to 5 attempts.
      * `IsUsed`: `false`.
-3. **Dispatch**:
-   * `_telegramService.SendVerificationCodeAsync(...)` formats an HTML-styled message with student details.
-   * If `user.TelegramChatId` exists (linked via `/link`), the message is sent directly to the student's personal chat.
-   * If not linked, it falls back to the institutional channel or logs the code with `[DEV SIMULATION]` in local development.
+3. **Dispatch & Fail-Closed Delivery**:
+   * `_telegramService` sends the formatted code strictly to the user's verified personal `TelegramChatId` (private chat).
+   * If `TelegramChatId` is missing or the Telegram Bot API returns an error, OTP issuance fails closed (marks challenge used and aborts).
+   * In local `Development` when no bot token is configured for login/registration simulation, OTP dispatch logs a non-secret simulation diagnostic (plaintext OTPs are never written to logs in any environment). Step-up Google security (`GLK:`/`GUL:`) and password reset (`RST:`) never fall back to simulation mode.
 4. **Validation**:
-   * Student enters the 6-digit code on `/Account/VerifyTelegram`.
-   * If incorrect, `AttemptsCount` increments and shows remaining attempts.
-   * If correct, `IsUsed` becomes `true`, `user.IsTelegramVerified` becomes `true`, and the account is activated.
+   * Code verification uses constant-time comparison (`CryptographicOperations.FixedTimeEquals`) and atomic `ExecuteUpdateAsync` consumption.
+   * Incorrect guesses increment `AttemptsCount` up to `MaxAttempts`.
+   * On success, `IsUsed` becomes `true`, `user.IsTelegramVerified` becomes `true`, and the session/cookie/JWT/reset/step-up action completes.
 
 ---
 
-## 5. ⚠️ Private Chats vs. Supergroups (Important Rule)
+## 5. 🛡️ Log Redaction & Private Chat Rules
 
-Telegram's Bot API rejects messages with `HTTP 400 Bad Request` if you send `message_thread_id` to a private user chat:
-* Private chats (student personal DMs) have positive numeric IDs (`6293912194`).
-* Supergroup forums with topics have negative IDs starting with `-100` (`-100123456789`).
-* **Rule**: Never pass `message_thread_id` when delivering to personal student chats (`customChatId`).
+* **HTTP Client & Exception Redaction**: `Program.cs` calls `.RemoveAllLoggers()` on the Telegram `HttpClient` and attaches `TelegramHttpClientLogger` (`IHttpClientAsyncLogger`). `TelegramLogSanitizer` and `RedactedTelegramException` scrub `bot<TOKEN>` URLs, JWTs, link tokens, and sensitive query parameters, while `MaskChatId` masks chat IDs in logs.
+* **Private Chats vs. Supergroups**: `TelegramPollingService` rejects group chats and bot senders for `/link` and `/start link_` commands and deduplicates `UpdateId`s. Outbound student OTPs never pass `message_thread_id` to private positive numeric chat IDs.

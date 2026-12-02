@@ -1,0 +1,22 @@
+@model AUBDigitalAcademy.Models.ViewModels.StudentTranscriptViewModel
+@{
+    ViewData["Title"] = "Official Final Grades & Transcript";
+    ViewData["ActivePage"] = "Transcript";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/student.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/transcript.css" asp-append-version="true" />
+}
+
+<div class="container-fluid p-0">
+    <nav aria-label="breadcrumb" class="mb-3 no-print">
+        <ol class="breadcrumb mb-0 small">
+            <li class="breadcrumb-item"><a href="/Student/Dashboard" class="text-decoration-none">Dashboard</a></li>
+            <li class="breadcrumb-item"><a href="/Student/Grades" class="text-decoration-none">Assessment Gradebook</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Official Transcript</li>
+        </ol>
+    </nav>
+
+    <partial name="_OfficialTranscript" model="Model" />
+</div>

@@ -48,6 +48,7 @@ public class ApplicationDbContext : IdentityDbContext<User>
     public DbSet<PayrollRecord> PayrollRecords { get; set; }
     public DbSet<SystemSetting> SystemSettings { get; set; }
     public DbSet<SystemLookupItem> SystemLookupItems { get; set; }
+    public DbSet<FinalGrade> FinalGrades { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -625,6 +626,28 @@ public class ApplicationDbContext : IdentityDbContext<User>
         builder.Entity<SystemLookupItem>(entity =>
         {
             entity.HasIndex(l => new { l.GroupName, l.Code }).IsUnique();
+        });
+
+        // FinalGrade
+        builder.Entity<FinalGrade>(entity =>
+        {
+            entity.HasIndex(fg => new { fg.StudentId, fg.CourseId }).IsUnique();
+            entity.HasIndex(fg => new { fg.CourseId, fg.IsPublished });
+
+            entity.HasOne(fg => fg.Student)
+                .WithMany()
+                .HasForeignKey(fg => fg.StudentId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(fg => fg.Course)
+                .WithMany()
+                .HasForeignKey(fg => fg.CourseId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(fg => fg.GradedBy)
+                .WithMany()
+                .HasForeignKey(fg => fg.GradedById)
+                .OnDelete(DeleteBehavior.SetNull);
         });
     }
 }

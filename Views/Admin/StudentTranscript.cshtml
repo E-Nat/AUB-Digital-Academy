@@ -1,0 +1,14 @@
+@model AUBDigitalAcademy.Models.ViewModels.StudentTranscriptViewModel
+@{
+    ViewData["Title"] = $"Official Transcript - {Model.StudentName}";
+    ViewData["ActivePage"] = "FinalGrades";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/transcript.css" asp-append-version="true" />
+}
+
+<div class="container-fluid p-0">
+    <partial name="_OfficialTranscript" model="Model" />
+</div>

@@ -1,0 +1,450 @@
+/* ==========================================================================
+   Official Academic Transcript & Print Styling - AUB Digital Academy
+   ========================================================================== */
+
+.transcript-wrapper {
+    max-width: 960px;
+    margin: 0 auto;
+}
+
+.transcript-paper {
+    position: relative;
+    background: #ffffff;
+    color: #0f172a;
+    padding: 12px;
+    border: 4px solid #002b5c;
+    box-shadow: 0 18px 45px rgba(0, 43, 92, 0.12);
+    border-radius: 4px;
+}
+
+.transcript-border-inner {
+    position: relative;
+    border: 2px solid #c59b27;
+    outline: 1px solid rgba(0, 43, 92, 0.28);
+    outline-offset: -8px;
+    padding: 2.25rem 2.5rem;
+    background: linear-gradient(180deg, #ffffff 0%, #fcfcfd 100%);
+    overflow: hidden;
+}
+
+/* Decorative Gold Corner Brackets */
+.transcript-corner {
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    border-color: #c59b27;
+    border-style: solid;
+    pointer-events: none;
+}
+
+.transcript-corner-tl {
+    top: 10px;
+    left: 10px;
+    border-width: 3px 0 0 3px;
+}
+
+.transcript-corner-tr {
+    top: 10px;
+    right: 10px;
+    border-width: 3px 3px 0 0;
+}
+
+.transcript-corner-bl {
+    bottom: 10px;
+    left: 10px;
+    border-width: 0 0 3px 3px;
+}
+
+.transcript-corner-br {
+    bottom: 10px;
+    right: 10px;
+    border-width: 0 3px 3px 0;
+}
+
+/* Subtle Institutional Watermark */
+.transcript-watermark {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    opacity: 0.045;
+    z-index: 0;
+}
+
+.transcript-watermark img {
+    width: 360px;
+    max-width: 65%;
+    filter: grayscale(100%);
+}
+
+.transcript-content {
+    position: relative;
+    z-index: 1;
+}
+
+/* Letterhead */
+.transcript-letterhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 2px solid #002b5c;
+    margin-bottom: 1.25rem;
+}
+
+.transcript-brand {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.transcript-logo {
+    height: 68px;
+    width: auto;
+    object-fit: contain;
+}
+
+.transcript-institution {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.35rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #002b5c;
+    text-transform: uppercase;
+    line-height: 1.2;
+}
+
+.transcript-office {
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: #9a7414;
+    text-transform: uppercase;
+    margin-top: 2px;
+}
+
+.transcript-doc-title-bar {
+    text-align: center;
+    background: linear-gradient(90deg, #002b5c 0%, #004080 50%, #002b5c 100%);
+    color: #ffffff;
+    padding: 0.55rem 1rem;
+    border-radius: 3px;
+    border-bottom: 3px solid #c59b27;
+    margin-bottom: 1.25rem;
+}
+
+.transcript-doc-title {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    margin: 0;
+}
+
+/* Honor Medal Badge */
+.honor-medal-card {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+    border: 1.5px solid #d4a72c;
+    border-radius: 8px;
+    padding: 0.5rem 0.9rem;
+    flex-shrink: 0;
+}
+
+.honor-medal-emblem {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #fde68a 0%, #d4a72c 60%, #9a7414 100%);
+    border: 2px solid #002b5c;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #002b5c;
+    box-shadow: 0 3px 8px rgba(154, 116, 20, 0.28);
+    flex-shrink: 0;
+}
+
+.honor-medal-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #7c5c0c;
+}
+
+.honor-medal-title {
+    font-size: 0.85rem;
+    font-weight: 800;
+    color: #002b5c;
+    line-height: 1.2;
+}
+
+/* Student Info Grid */
+.transcript-student-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem 1rem;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-left: 4px solid #002b5c;
+    border-radius: 4px;
+    padding: 0.9rem 1.1rem;
+    margin-bottom: 1.25rem;
+}
+
+.transcript-field-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #64748b;
+    margin-bottom: 2px;
+}
+
+.transcript-field-value {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: #0f172a;
+    word-break: break-word;
+}
+
+/* Transcript Table */
+.transcript-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 1.25rem;
+    font-size: 0.84rem;
+}
+
+.transcript-table thead th {
+    background: #002b5c !important;
+    color: #ffffff !important;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-size: 0.72rem;
+    padding: 0.6rem 0.65rem;
+    border: 1px solid #002b5c;
+}
+
+.transcript-table tbody td {
+    padding: 0.55rem 0.65rem;
+    border: 1px solid #cbd5e1;
+    color: #0f172a;
+    vertical-align: middle;
+}
+
+.transcript-table tbody tr:nth-child(even) {
+    background-color: #f8fafc;
+}
+
+.transcript-table tfoot td {
+    background: #eff6ff;
+    font-weight: 700;
+    color: #002b5c;
+    padding: 0.65rem;
+    border: 1px solid #93c5fd;
+}
+
+.transcript-status-pill {
+    display: inline-block;
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+}
+
+.transcript-status-pass {
+    background: #dcfce7;
+    color: #166534;
+    border: 1px solid #86efac;
+}
+
+.transcript-status-fail {
+    background: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+}
+
+/* Summary & Footer Signatures */
+.transcript-summary-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+}
+
+.transcript-summary-box {
+    border: 1px solid #cbd5e1;
+    border-top: 3px solid #c59b27;
+    border-radius: 4px;
+    padding: 0.65rem 0.75rem;
+    text-align: center;
+    background: #ffffff;
+}
+
+.transcript-summary-num {
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: #002b5c;
+}
+
+.transcript-summary-lbl {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.transcript-footer {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: end;
+    gap: 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 1.5px solid #cbd5e1;
+    margin-top: 1rem;
+}
+
+.transcript-signature-box {
+    text-align: center;
+}
+
+.transcript-signature-line {
+    border-top: 1.5px solid #0f172a;
+    margin: 2.2rem auto 0.35rem;
+    width: 82%;
+}
+
+.transcript-signature-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #002b5c;
+}
+
+.transcript-signature-sub {
+    font-size: 0.7rem;
+    color: #64748b;
+}
+
+.transcript-seal-stamp {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+.transcript-seal-ring {
+    width: 78px;
+    height: 78px;
+    border-radius: 50%;
+    border: 2.5px double #c59b27;
+    background: radial-gradient(circle, #fffbeb 0%, #fef3c7 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #002b5c;
+    box-shadow: inset 0 0 0 3px rgba(0, 43, 92, 0.12);
+}
+
+.transcript-policy-note {
+    margin-top: 1rem;
+    font-size: 0.72rem;
+    color: #475569;
+    text-align: center;
+    border-top: 1px dashed #cbd5e1;
+    padding-top: 0.65rem;
+}
+
+@media (max-width: 767.98px) {
+    .transcript-border-inner {
+        padding: 1.25rem;
+    }
+
+    .transcript-letterhead {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .transcript-student-grid,
+    .transcript-summary-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .transcript-footer {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ==========================================================================
+   Print Media Rules (A4 Clean University Transcript Output)
+   ========================================================================== */
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 10mm;
+    }
+
+    body,
+    html {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    #sidebar,
+    .sidebar,
+    .admin-sidebar,
+    .sidebar-overlay,
+    .topbar,
+    .no-print,
+    .alert {
+        display: none !important;
+    }
+
+    #wrapper,
+    .main-content,
+    #mainContent {
+        display: block !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        background: #ffffff !important;
+    }
+
+    .transcript-wrapper {
+        max-width: 100% !important;
+        margin: 0 !important;
+    }
+
+    .transcript-paper {
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        page-break-inside: avoid;
+    }
+
+    .transcript-border-inner {
+        padding: 1.35rem 1.5rem !important;
+    }
+
+    .transcript-student-grid,
+    .transcript-summary-strip {
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    }
+
+    .transcript-footer {
+        grid-template-columns: 1fr auto 1fr !important;
+    }
+}

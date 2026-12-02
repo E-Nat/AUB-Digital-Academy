@@ -18,6 +18,7 @@ public class TeacherController : Controller
     private readonly UserManager<User> _userManager;
     private readonly ILogger<TeacherController> _logger;
     private readonly IHtmlSanitizationService _htmlSanitizer;
+    private readonly IFinalGradeService _finalGradeService;
 
     public TeacherController(
         ITeacherService teacherService,
@@ -25,7 +26,8 @@ public class TeacherController : Controller
         ApplicationDbContext context,
         UserManager<User> userManager,
         ILogger<TeacherController> logger,
-        IHtmlSanitizationService? htmlSanitizer = null)
+        IHtmlSanitizationService? htmlSanitizer = null,
+        IFinalGradeService? finalGradeService = null)
     {
         _teacherService = teacherService;
         _assignmentStorageService = assignmentStorageService;
@@ -33,6 +35,9 @@ public class TeacherController : Controller
         _userManager = userManager;
         _logger = logger;
         _htmlSanitizer = htmlSanitizer ?? new AUBDigitalAcademy.Services.Implementations.HtmlSanitizationService();
+        _finalGradeService = finalGradeService ?? new AUBDigitalAcademy.Services.Implementations.FinalGradeService(
+            context,
+            new LoggerFactory().CreateLogger<AUBDigitalAcademy.Services.Implementations.FinalGradeService>());
     }
 
     private async Task<string> GetCurrentTeacherIdAsync()
@@ -404,5 +409,121 @@ public class TeacherController : Controller
 
         var books = await _teacherService.GetTeacherBooksAsync(teacherId, courseId);
         return View(books);
+    }
+
+    [HttpGet]
+    [Route("Teacher/FinalGrades/{courseId:int?}")]
+    public async Task<IActionResult> FinalGrades(int? courseId = null)
+    {
+        ViewData["Title"] = "Final Course Grades";
+        ViewData["ActivePage"] = "FinalGrades";
+
+        var teacherId = await GetCurrentTeacherIdAsync();
+        if (string.IsNullOrEmpty(teacherId)) return RedirectToAction("Login", "Account");
+
+        bool isAdmin = User.IsInRole("Admin");
+        var model = await _finalGradeService.GetCourseFinalGradesAsync(courseId, teacherId, isAdmin);
+        if (model == null)
+        {
+            if (courseId.HasValue && await _context.Courses.AsNoTracking().AnyAsync(c => c.Id == courseId.Value))
+            {
+                return Forbid();
+            }
+
+            TempData["ErrorMessage"] = "Course not found.";
+            return RedirectToAction(nameof(Courses));
+        }
+
+        return View(model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Route("Teacher/SaveFinalGrade")]
+    public async Task<IActionResult> SaveFinalGrade(SaveFinalGradeInputModel model)
+    {
+        var teacherId = await GetCurrentTeacherIdAsync();
+        if (string.IsNullOrEmpty(teacherId)) return RedirectToAction("Login", "Account");
+
+        bool isAdmin = User.IsInRole("Admin");
+        if (!isAdmin && model.CourseId > 0 && !await _teacherService.CanGradeCourseAsync(model.CourseId, teacherId))
+        {
+            return Forbid();
+        }
+
+        if (!ModelState.IsValid)
+        {
+            TempData["ErrorMessage"] = ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => e.ErrorMessage)
+                .FirstOrDefault() ?? "Invalid final grade input.";
+            return RedirectToAction(nameof(FinalGrades), new { courseId = model.CourseId });
+        }
+
+        var result = await _finalGradeService.SaveFinalGradeAsync(model, teacherId, isAdmin);
+        if (result.Success)
+        {
+            TempData["SuccessMessage"] = result.Message;
+        }
+        else
+        {
+            TempData["ErrorMessage"] = result.Message;
+        }
+
+        return RedirectToAction(nameof(FinalGrades), new { courseId = model.CourseId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Route("Teacher/CalculateFinalGrades")]
+    public async Task<IActionResult> CalculateFinalGrades(int courseId)
+    {
+        var teacherId = await GetCurrentTeacherIdAsync();
+        if (string.IsNullOrEmpty(teacherId)) return RedirectToAction("Login", "Account");
+
+        bool isAdmin = User.IsInRole("Admin");
+        if (!isAdmin && courseId > 0 && !await _teacherService.CanGradeCourseAsync(courseId, teacherId))
+        {
+            return Forbid();
+        }
+
+        var result = await _finalGradeService.AutoCalculateDraftGradesAsync(courseId, teacherId, isAdmin);
+        if (result.Success)
+        {
+            TempData["SuccessMessage"] = result.Message;
+        }
+        else
+        {
+            TempData["ErrorMessage"] = result.Message;
+        }
+
+        return RedirectToAction(nameof(FinalGrades), new { courseId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Route("Teacher/PublishFinalGrades")]
+    public async Task<IActionResult> PublishFinalGrades(int courseId, bool publish = true)
+    {
+        var teacherId = await GetCurrentTeacherIdAsync();
+        if (string.IsNullOrEmpty(teacherId)) return RedirectToAction("Login", "Account");
+
+        bool isAdmin = User.IsInRole("Admin");
+        if (!isAdmin && courseId > 0 && !await _teacherService.CanGradeCourseAsync(courseId, teacherId))
+        {
+            return Forbid();
+        }
+
+        var result = await _finalGradeService.PublishCourseFinalGradesAsync(courseId, publish, teacherId, isAdmin);
+        if (result.Success)
+        {
+            TempData["SuccessMessage"] = result.Message;
+        }
+        else
+        {
+            TempData["ErrorMessage"] = result.Message;
+        }
+
+        return RedirectToAction(nameof(FinalGrades), new { courseId });
     }
 }

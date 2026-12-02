@@ -23,6 +23,12 @@ public class User : IdentityUser
     [StringLength(100)]
     public string? TelegramUsername { get; set; }
 
+    [DataType(DataType.Date)]
+    public DateTime? DateOfBirth { get; set; }
+
+    [Range(1, 8)]
+    public int? YearOfStudy { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

@@ -1,5 +1,10 @@
 ﻿AUB DIGITAL ACADEMY COMPLETE PROJECT FEATURES & REQUIREMENTS
 
+> **Implementation Status Sync (2026-12-03):**
+> - **Implemented & Verified (`66/66` xUnit tests):** Sections 1–5 (including Essay Quiz grading), 6.1–6.4 (including **Final Course Grades & Official A4 PDF Transcripts** via `FinalGrade`, `/Admin/FinalGrades`, `/Teacher/FinalGrades`, `/Student/Transcript`, `/Student/ExportTranscriptPdf`, and `/Admin/ExportStudentTranscriptPdf/{studentId}`), 7.1–7.3 (`LoginHistory`, `Reports` + CSV/PDF, `Settings` + `ItemTypes`/`ViewAnswerType`, plus `Schedule`, `Payments`, `Invoices`, `Payroll`), 8.1–8.4 (Video Watch Tracking `>=90%`, Free vs. Sequential Access Modes + Multi-Prerequisites, Student & Faculty Progress Dashboards), 9 (Lesson Discussions with confirmed Open Peer Discussion policy & moderation), 10 (In-App Notification Center & Global/Course Announcements), and 11 (Auth, Telegram 2FA, Google OAuth 2FA + Step-Up Linking, Password Reset, XSS/CSRF/Upload security).
+> - **Approved Design Evolution (Sec. 4.1 & 4.3):** Lesson videos now use **device-only uploads** (`.mp4`/`.webm`/`.ogg`, up to 500 MB, stored outside `wwwroot`, authorized range streaming) and books use **PDF-only device uploads** (`.pdf`, up to 50 MB) rather than external URLs.
+> - See [`WORK_PROGRESS.md`](../WORK_PROGRESS.md) and [`docs/FEATURE_STATUS.md`](./FEATURE_STATUS.md) for live implementation details.
+
  1. PROJECT OVERVIEW
 
 Project: AUB Digital Academy Institution: ACLEDA University of Business

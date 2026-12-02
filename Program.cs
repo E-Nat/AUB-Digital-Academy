@@ -193,6 +193,8 @@ builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IAuthService, A
 builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IGoogleAuthService, AUBDigitalAcademy.Services.Implementations.GoogleAuthService>();
 builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IDiscussionService, AUBDigitalAcademy.Services.Implementations.DiscussionService>();
 builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.INotificationService, AUBDigitalAcademy.Services.Implementations.NotificationService>();
+builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IFinalGradeService, AUBDigitalAcademy.Services.Implementations.FinalGradeService>();
+builder.Services.AddSingleton<AUBDigitalAcademy.Services.Interfaces.IPdfReportService, AUBDigitalAcademy.Services.Implementations.PdfReportService>();
 if (!builder.Environment.IsEnvironment("Testing"))
 {
     builder.Services.AddHostedService<AUBDigitalAcademy.Services.Implementations.TelegramPollingService>();

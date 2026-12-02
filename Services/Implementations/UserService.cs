@@ -218,6 +218,8 @@ public class UserService : IUserService
             Role = primaryRole,
             Avatar = user.Avatar,
             IsActive = user.IsActive,
+            DateOfBirth = user.DateOfBirth,
+            YearOfStudy = user.YearOfStudy,
             CreatedAt = user.CreatedAt,
             UpdatedAt = user.UpdatedAt
         };
@@ -298,7 +300,9 @@ public class UserService : IUserService
             Role = primaryRole,
             CurrentRole = primaryRole,
             Avatar = user.Avatar,
-            IsActive = user.IsActive
+            IsActive = user.IsActive,
+            DateOfBirth = user.DateOfBirth,
+            YearOfStudy = user.YearOfStudy
         };
     }
 
@@ -340,6 +344,8 @@ public class UserService : IUserService
             FullName = model.FullName.Trim(),
             UniversityId = trimmedUniversityId,
             IsActive = model.IsActive,
+            DateOfBirth = model.DateOfBirth?.Date,
+            YearOfStudy = model.YearOfStudy,
             EmailConfirmed = true,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
@@ -414,6 +420,8 @@ public class UserService : IUserService
         user.FullName = model.FullName.Trim();
         user.UniversityId = trimmedUniversityId;
         user.IsActive = isProtectedAdmin ? true : model.IsActive;
+        user.DateOfBirth = model.DateOfBirth?.Date;
+        user.YearOfStudy = model.YearOfStudy;
         user.UpdatedAt = DateTime.UtcNow;
 
         // 4. Update Email & UserName via Identity API if changed

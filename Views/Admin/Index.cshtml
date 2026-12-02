@@ -37,10 +37,14 @@
                     <option value="all_time" selected>All Time Operational Data</option>
                     <option value="current_semester">Current Term (@Model.CurrentSemesterName)</option>
                 </select>
-                <button class="adm-btn adm-btn-outline dash-export-btn" id="exportReportBtn" type="button" onclick="window.print()" title="Export or print current dashboard report">
-                    <i class="bi bi-printer"></i>
-                    <span>Print Report</span>
-                </button>
+                <a asp-controller="Admin"
+                   asp-action="ExportDashboardPdf"
+                   class="adm-btn adm-btn-outline dash-export-btn text-decoration-none"
+                   id="exportReportBtn"
+                   title="Download official PDF dashboard report">
+                    <i class="bi bi-file-earmark-pdf-fill"></i>
+                    <span>Print Report (PDF)</span>
+                </a>
             </div>
         </div>
     </div>

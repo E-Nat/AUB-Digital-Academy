@@ -95,6 +95,26 @@
                         <span asp-validation-for="Role" class="text-danger small mt-1 d-block fw-medium"></span>
                     </div>
 
+                    <!-- Date of Birth -->
+                    <div class="col-12 col-md-6">
+                        <label asp-for="DateOfBirth" class="form-label fw-semibold text-dark">Date of Birth</label>
+                        <input asp-for="DateOfBirth" type="date" class="form-control shadow-none" />
+                        <span asp-validation-for="DateOfBirth" class="text-danger small mt-1 d-block fw-medium"></span>
+                    </div>
+
+                    <!-- Year of Study -->
+                    <div class="col-12 col-md-6">
+                        <label asp-for="YearOfStudy" class="form-label fw-semibold text-dark">Year of Study</label>
+                        <select asp-for="YearOfStudy" class="form-select shadow-none">
+                            <option value="">-- Not Specified --</option>
+                            @for (int y = 1; y <= 6; y++)
+                            {
+                                <option value="@y">Year @y</option>
+                            }
+                        </select>
+                        <span asp-validation-for="YearOfStudy" class="text-danger small mt-1 d-block fw-medium"></span>
+                    </div>
+
                     <!-- Active Toggle -->
                     <div class="col-12 mt-3">
                         <div class="form-check form-switch">

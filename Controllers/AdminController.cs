@@ -18,6 +18,8 @@ public class AdminController : Controller
     private readonly IAdminOperationsService? _operationsService;
     private readonly UserManager<User>? _userManager;
     private readonly IAssignmentStorageService? _storageService;
+    private readonly IFinalGradeService? _finalGradeService;
+    private readonly IPdfReportService? _pdfReportService;
 
     public AdminController()
     {
@@ -30,6 +32,10 @@ public class AdminController : Controller
     {
         _adminService = new AUBDigitalAcademy.Services.Implementations.AdminService(context);
         _operationsService = new AUBDigitalAcademy.Services.Implementations.AdminOperationsService(context);
+        _finalGradeService = new AUBDigitalAcademy.Services.Implementations.FinalGradeService(
+            context,
+            new LoggerFactory().CreateLogger<AUBDigitalAcademy.Services.Implementations.FinalGradeService>());
+        _pdfReportService = new AUBDigitalAcademy.Services.Implementations.PdfReportService();
         _userManager = userManager;
         _storageService = storageService;
     }
@@ -39,12 +45,16 @@ public class AdminController : Controller
         IAdminService adminService,
         IAdminOperationsService operationsService,
         UserManager<User> userManager,
-        IAssignmentStorageService storageService)
+        IAssignmentStorageService storageService,
+        IFinalGradeService? finalGradeService = null,
+        IPdfReportService? pdfReportService = null)
     {
         _adminService = adminService;
         _operationsService = operationsService;
         _userManager = userManager;
         _storageService = storageService;
+        _finalGradeService = finalGradeService;
+        _pdfReportService = pdfReportService ?? new AUBDigitalAcademy.Services.Implementations.PdfReportService();
     }
 
     private void ApplyOperationFeedback(AdminOperationResult result)
@@ -487,6 +497,203 @@ public class AdminController : Controller
         var result = await _operationsService.AddLookupItemAsync(groupName, code, displayName, description);
         ApplyOperationFeedback(result);
         return RedirectToAction(nameof(Settings));
+    }
+
+    // ==========================================
+    // PHASE 6 — FINAL COURSE GRADES / TRANSCRIPTS
+    // ==========================================
+
+    [HttpGet]
+    public async Task<IActionResult> FinalGrades(
+        int? semesterId = null,
+        int? majorId = null,
+        int? courseId = null,
+        string? search = null,
+        bool? isPublished = null,
+        int page = 1,
+        int pageSize = 20)
+    {
+        ViewData["Title"] = "Final Course Grades";
+        ViewData["ActivePage"] = "FinalGrades";
+
+        var model = _finalGradeService != null
+            ? await _finalGradeService.GetAdminFinalGradesPagedAsync(semesterId, majorId, courseId, search, isPublished, page, pageSize)
+            : new AdminFinalGradesViewModel();
+
+        return View(model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveFinalGrade(
+        SaveFinalGradeInputModel model,
+        int? semesterId = null,
+        int? majorId = null,
+        int? courseId = null,
+        string? search = null,
+        bool? isPublishedFilter = null,
+        int page = 1)
+    {
+        if (_finalGradeService == null) return RedirectToAction(nameof(FinalGrades));
+
+        var adminId = GetCurrentAdminId() ?? string.Empty;
+        if (!ModelState.IsValid)
+        {
+            TempData["ErrorMessage"] = ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => e.ErrorMessage)
+                .FirstOrDefault() ?? "Invalid final grade input.";
+        }
+        else
+        {
+            var result = await _finalGradeService.SaveFinalGradeAsync(model, adminId, isAdmin: true);
+            TempData[result.Success ? "SuccessMessage" : "ErrorMessage"] = result.Message;
+        }
+
+        return RedirectToAction(nameof(FinalGrades), new { semesterId, majorId, courseId, search, isPublished = isPublishedFilter, page });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> PublishCourseFinalGrades(int courseId, bool publish = true)
+    {
+        if (_finalGradeService == null) return RedirectToAction(nameof(FinalGrades));
+
+        var adminId = GetCurrentAdminId() ?? string.Empty;
+        var result = await _finalGradeService.PublishCourseFinalGradesAsync(courseId, publish, adminId, isAdmin: true);
+        TempData[result.Success ? "SuccessMessage" : "ErrorMessage"] = result.Message;
+        return RedirectToAction(nameof(FinalGrades), new { courseId });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> ExportFinalGradesCsv(
+        int? semesterId = null,
+        int? majorId = null,
+        int? courseId = null,
+        string? search = null,
+        bool? isPublished = null)
+    {
+        if (_finalGradeService == null) return NotFound();
+
+        var rows = await _finalGradeService.GetAdminFinalGradesForExportAsync(semesterId, majorId, courseId, search, isPublished);
+        var sb = new StringBuilder();
+        sb.AppendLine("UniversityId,StudentName,StudentEmail,CourseCode,CourseTitle,Semester,Major,Score,MaxScore,Percentage,Result,Published,Remarks,GradedBy,GradedAtUtc,PublishedAtUtc");
+
+        foreach (var r in rows)
+        {
+            sb.AppendLine(string.Join(",",
+                CsvEscape(r.UniversityId ?? ""),
+                CsvEscape(r.StudentName),
+                CsvEscape(r.StudentEmail),
+                CsvEscape(r.CourseCode),
+                CsvEscape(r.CourseTitle),
+                CsvEscape(r.SemesterName),
+                CsvEscape(r.MajorName),
+                r.Score.ToString("0.##"),
+                r.MaxScore.ToString("0.##"),
+                r.Percentage.ToString("0.##"),
+                r.IsPassed ? "Passed" : "Failed",
+                r.IsPublished ? "Published" : "Draft",
+                CsvEscape(r.Remarks ?? ""),
+                CsvEscape(r.GradedByName ?? ""),
+                r.GradedAt.ToString("yyyy-MM-dd HH:mm:ss"),
+                r.PublishedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? ""));
+        }
+
+        var bytes = Encoding.UTF8.GetBytes(sb.ToString());
+        return File(bytes, "text/csv; charset=utf-8", $"aub-final-grades-{DateTime.UtcNow:yyyyMMdd-HHmm}.csv");
+    }
+
+    [HttpGet]
+    [Route("Admin/StudentTranscript/{studentId}")]
+    public async Task<IActionResult> StudentTranscript(string studentId, bool autoprint = false)
+    {
+        if (string.IsNullOrWhiteSpace(studentId) || _finalGradeService == null || _userManager == null)
+        {
+            return NotFound();
+        }
+
+        var student = await _userManager.FindByIdAsync(studentId);
+        if (student == null)
+        {
+            TempData["ErrorMessage"] = "Student account not found.";
+            return RedirectToAction(nameof(FinalGrades));
+        }
+
+        var model = await _finalGradeService.GetStudentTranscriptAsync(studentId);
+        model.IsAdminView = true;
+        model.AutoPrint = autoprint;
+
+        ViewData["Title"] = $"Official Transcript - {model.StudentName}";
+        ViewData["ActivePage"] = "FinalGrades";
+        return View("StudentTranscript", model);
+    }
+
+    [HttpGet]
+    [Route("Admin/ExportDashboardPdf")]
+    public async Task<IActionResult> ExportDashboardPdf()
+    {
+        if (_adminService == null) return NotFound();
+
+        var fallbackName = User.Identity?.Name ?? "Administrator";
+        var currentUserId = _userManager?.GetUserId(User);
+        var model = await _adminService.GetDashboardAsync(currentUserId, fallbackName);
+
+        var pdfService = _pdfReportService ?? new AUBDigitalAcademy.Services.Implementations.PdfReportService();
+        var bytes = pdfService.GenerateDashboardReportPdf(model);
+        return File(bytes, "application/pdf", $"aub-dashboard-report-{DateTime.UtcNow:yyyyMMdd-HHmm}.pdf");
+    }
+
+    [HttpGet]
+    [Route("Admin/ExportReportsPdf")]
+    public async Task<IActionResult> ExportReportsPdf(int? semesterId = null, int? majorId = null)
+    {
+        if (_operationsService == null) return NotFound();
+
+        var model = await _operationsService.GetReportsAsync(semesterId, majorId);
+        var semesterLabel = semesterId.HasValue
+            ? model.SemesterOptions.FirstOrDefault(o => o.Value == semesterId.Value.ToString())?.Text
+            : null;
+        var majorLabel = majorId.HasValue
+            ? model.MajorOptions.FirstOrDefault(o => o.Value == majorId.Value.ToString())?.Text
+            : null;
+
+        var pdfService = _pdfReportService ?? new AUBDigitalAcademy.Services.Implementations.PdfReportService();
+        var bytes = pdfService.GenerateAnalyticsReportPdf(model, semesterLabel, majorLabel);
+        return File(bytes, "application/pdf", $"aub-analytics-report-{DateTime.UtcNow:yyyyMMdd-HHmm}.pdf");
+    }
+
+    [HttpGet]
+    [Route("Admin/ExportStudentTranscriptPdf/{studentId}")]
+    public async Task<IActionResult> ExportStudentTranscriptPdf(string studentId)
+    {
+        if (string.IsNullOrWhiteSpace(studentId) || _finalGradeService == null || _userManager == null)
+        {
+            return NotFound();
+        }
+
+        var student = await _userManager.FindByIdAsync(studentId);
+        if (student == null)
+        {
+            return NotFound();
+        }
+
+        var model = await _finalGradeService.GetStudentTranscriptAsync(studentId);
+        model.IsAdminView = true;
+
+        var pdfService = _pdfReportService ?? new AUBDigitalAcademy.Services.Implementations.PdfReportService();
+        var bytes = pdfService.GenerateTranscriptPdf(model);
+        var safeId = string.IsNullOrWhiteSpace(model.UniversityId) ? studentId : model.UniversityId;
+        return File(bytes, "application/pdf", $"aub-transcript-{safeId}.pdf");
+    }
+
+    private static string CsvEscape(string value)
+    {
+        if (value.Contains('"') || value.Contains(',') || value.Contains('\n') || value.Contains('\r'))
+        {
+            return "\"" + value.Replace("\"", "\"\"") + "\"";
+        }
+        return value;
     }
 }
 

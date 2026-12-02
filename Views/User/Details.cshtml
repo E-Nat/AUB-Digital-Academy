@@ -85,6 +85,14 @@
                             <span class="fw-semibold text-dark font-monospace">@(string.IsNullOrEmpty(Model.UniversityId) ? "Not Assigned" : Model.UniversityId)</span>
                         </div>
                         <div class="mb-2">
+                            <span class="text-muted small d-block">Date of Birth</span>
+                            <span class="fw-medium text-dark small">@(Model.DateOfBirth.HasValue ? Model.DateOfBirth.Value.ToString("MMM dd, yyyy") : "Not Specified")</span>
+                        </div>
+                        <div class="mb-2">
+                            <span class="text-muted small d-block">Year of Study</span>
+                            <span class="fw-medium text-dark small">@(Model.YearOfStudy.HasValue ? $"Year {Model.YearOfStudy.Value}" : "Not Specified")</span>
+                        </div>
+                        <div class="mb-2">
                             <span class="text-muted small d-block">User Account GUID</span>
                             <span class="font-monospace small text-secondary">@Model.Id</span>
                         </div>
@@ -98,7 +106,13 @@
                         </div>
                     </div>
 
-                    <div class="mt-4 pt-2">
+                    <div class="mt-4 pt-2 d-grid gap-2">
+                        @if (Model.Role == "Student")
+                        {
+                            <a asp-controller="Admin" asp-action="StudentTranscript" asp-route-studentId="@Model.Id" class="btn btn-primary w-100 fw-medium">
+                                <i class="bi bi-award-fill me-1"></i> View / Print Official Transcript
+                            </a>
+                        }
                         <a asp-action="ResetPassword" asp-route-id="@Model.Id" class="btn btn-outline-warning text-dark w-100 fw-medium">
                             <i class="bi bi-key-fill text-warning me-1"></i> Administrative Password Reset
                         </a>
