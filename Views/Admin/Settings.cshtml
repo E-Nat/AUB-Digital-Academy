@@ -1,31 +1,285 @@
+@model AUBDigitalAcademy.Models.ViewModels.AdminSettingsViewModel
 @{
     ViewData["Title"] = "System Settings";
     ViewData["ActivePage"] = "Settings";
+    var itemTypes = Model.Lookups.Where(l => l.GroupName == "ItemTypes").ToList();
+    var viewAnswerTypes = Model.Lookups.Where(l => l.GroupName == "ViewAnswerType").ToList();
 }
 
-<div class="container-fluid py-4 px-4">
-    <div class="d-flex align-items-center justify-content-between mb-4">
+@section Styles {
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+}
+
+<div class="container-fluid p-0">
+    <!-- Page Header -->
+    <div class="admin-page-header">
         <div>
-            <h2 class="fw-bold text-dark fs-3 mb-1">
-                <i class="bi bi-gear-fill text-primary me-2"></i>System & Security Settings
-            </h2>
-            <p class="text-muted text-sm mb-0">Platform configuration, Telegram 2FA bot status, and institutional parameters.</p>
+            <h1 class="admin-page-title">System Settings &amp; Lookups</h1>
+            <p class="admin-page-subtitle">Configure institutional defaults, platform integrations, and reference lookup catalogs.</p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            @if (Model.LastUpdatedAtUtc.HasValue)
+            {
+                <span class="badge bg-body-tertiary text-body border px-3 py-2">
+                    <i class="bi bi-clock me-1 text-primary"></i>
+                    Updated @Model.LastUpdatedAtUtc.Value.ToString("MMM dd, yyyy HH:mm") UTC
+                </span>
+            }
         </div>
     </div>
 
-    <div class="card border-0 shadow-sm rounded-4 p-5 bg-white text-center">
-        <div class="py-4">
-            <div class="rounded-circle d-inline-flex align-items-center justify-content-center bg-secondary bg-opacity-10 text-secondary mb-3" style="width: 72px; height: 72px;">
-                <i class="bi bi-sliders fs-2"></i>
+    <div class="row g-4">
+        <!-- Platform Configuration Form -->
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm rounded-3 bg-body h-100">
+                <div class="card-header bg-transparent border-bottom py-3 px-4">
+                    <h5 class="mb-0 fw-bold text-body">General &amp; Academic Configuration</h5>
+                </div>
+                <div class="card-body p-4">
+                    <form method="post" asp-controller="Admin" asp-action="UpdateSettings">
+                        <div class="mb-3">
+                            <label asp-for="InstitutionName" class="form-label fw-semibold small">Institution Name</label>
+                            <input asp-for="InstitutionName" class="form-control" required maxlength="150" />
+                            <span asp-validation-for="InstitutionName" class="text-danger small"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="SupportEmail" class="form-label fw-semibold small">Support Email</label>
+                            <input asp-for="SupportEmail" type="email" class="form-control" required maxlength="150" />
+                            <span asp-validation-for="SupportEmail" class="text-danger small"></span>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-sm-6">
+                                <label asp-for="DefaultQuizMaxAttempts" class="form-label fw-semibold small">Default Quiz Max Attempts</label>
+                                <input asp-for="DefaultQuizMaxAttempts" type="number" min="1" max="20" class="form-control" required />
+                            </div>
+                            <div class="col-sm-6">
+                                <label asp-for="DefaultPassThresholdPercent" class="form-label fw-semibold small">Default Pass Threshold (%)</label>
+                                <input asp-for="DefaultPassThresholdPercent" type="number" min="1" max="100" class="form-control" required />
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="MaintenanceBannerText" class="form-label fw-semibold small">System Notice / Maintenance Banner (Optional)</label>
+                            <input asp-for="MaintenanceBannerText" class="form-control" maxlength="300" placeholder="Leave blank for normal operation" />
+                        </div>
+
+                        <div class="form-check form-switch mb-4">
+                            <input asp-for="AllowStudentSelfRegistration" class="form-check-input" type="checkbox" role="switch" />
+                            <label asp-for="AllowStudentSelfRegistration" class="form-check-label fw-semibold small">
+                                Allow Student Self-Registration
+                            </label>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary px-4">
+                            <i class="bi bi-save me-1"></i> Save Settings
+                        </button>
+                    </form>
+                </div>
             </div>
-            <h5 class="fw-bold text-dark mb-2">Platform Administration & Security Control</h5>
-            <p class="text-muted text-sm mx-auto" style="max-width: 500px;">
-                Manage global portal policies, Telegram bot verification tokens, and administrative security credentials.
-            </p>
-            <div class="d-flex justify-content-center gap-2 mt-4">
-                <a href="/Profile" class="btn btn-primary rounded-pill px-4">My Account Profile</a>
-                <a href="/Admin/Dashboard" class="btn btn-light border rounded-pill px-4">Return to Dashboard</a>
+        </div>
+
+        <!-- Live Platform Diagnostics -->
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm rounded-3 bg-body h-100">
+                <div class="card-header bg-transparent border-bottom py-3 px-4">
+                    <h5 class="mb-0 fw-bold text-body">Platform Diagnostics</h5>
+                </div>
+                <div class="card-body p-4 d-flex flex-column gap-3">
+                    <div class="p-3 rounded-3 bg-body-tertiary border d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-semibold text-body">Active Semester</div>
+                            <div class="small text-muted">Currently flagged academic term</div>
+                        </div>
+                        <span class="badge bg-primary-subtle text-primary px-3 py-2">@Model.CurrentSemesterName</span>
+                    </div>
+
+                    <div class="p-3 rounded-3 bg-body-tertiary border d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-semibold text-body">Telegram 2FA &amp; Alerts Bot</div>
+                            <div class="small text-muted">Bot token configuration status</div>
+                        </div>
+                        @if (Model.IsTelegramBotConfigured)
+                        {
+                            <span class="badge bg-success-subtle text-success px-3 py-2">Configured</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-warning-subtle text-warning px-3 py-2">Not Configured</span>
+                        }
+                    </div>
+
+                    <div class="p-3 rounded-3 bg-body-tertiary border d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-semibold text-body">Google Workspace OAuth</div>
+                            <div class="small text-muted">Client ID &amp; secret binding</div>
+                        </div>
+                        @if (Model.IsGoogleOAuthConfigured)
+                        {
+                            <span class="badge bg-success-subtle text-success px-3 py-2">Configured</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-warning-subtle text-warning px-3 py-2">Not Configured</span>
+                        }
+                    </div>
+
+                    <div class="alert alert-info mb-0 small">
+                        <i class="bi bi-shield-lock me-1"></i>
+                        API tokens and secrets are managed securely via configuration / environment variables and are never exposed here.
+                    </div>
+                </div>
             </div>
+        </div>
+
+        <!-- System Lookups (ItemTypes & ViewAnswerType) -->
+        <div class="col-12">
+            <div class="card border-0 shadow-sm rounded-3 bg-body">
+                <div class="card-header bg-transparent border-bottom py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <h5 class="mb-0 fw-bold text-body">System Lookups Catalog</h5>
+                        <p class="text-muted small mb-0">Manage active values for <code>ItemTypes</code> and <code>ViewAnswerType</code>.</p>
+                    </div>
+                    <button type="button" class="btn btn-outline-primary btn-sm px-3" data-bs-toggle="modal" data-bs-target="#addLookupModal">
+                        <i class="bi bi-plus-lg me-1"></i> Add Lookup Item
+                    </button>
+                </div>
+                <div class="card-body p-4">
+                    <div class="row g-4">
+                        <div class="col-lg-6">
+                            <h6 class="fw-bold text-body mb-3">
+                                <i class="bi bi-tag text-primary me-1"></i> ItemTypes
+                            </h6>
+                            <div class="table-responsive border rounded-3">
+                                <table class="table table-sm table-hover align-middle mb-0">
+                                    <thead class="bg-body-tertiary text-muted text-xs text-uppercase">
+                                        <tr>
+                                            <th class="ps-3">Code</th>
+                                            <th>Display Name</th>
+                                            <th>Status</th>
+                                            <th class="text-end pe-3">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var item in itemTypes)
+                                        {
+                                            <tr>
+                                                <td class="ps-3"><code>@item.Code</code></td>
+                                                <td>
+                                                    <div class="fw-semibold small text-body">@item.DisplayName</div>
+                                                    @if (!string.IsNullOrWhiteSpace(item.Description))
+                                                    {
+                                                        <div class="text-xs text-muted">@item.Description</div>
+                                                    }
+                                                </td>
+                                                <td>
+                                                    <span class="badge rounded-pill @(item.IsActive ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary")">
+                                                        @(item.IsActive ? "Active" : "Disabled")
+                                                    </span>
+                                                </td>
+                                                <td class="text-end pe-3">
+                                                    <form method="post" asp-controller="Admin" asp-action="ToggleLookupItem" class="d-inline">
+                                                        <input type="hidden" name="id" value="@item.Id" />
+                                                        <button type="submit" class="btn btn-outline-secondary btn-sm py-0 px-2">
+                                                            @(item.IsActive ? "Disable" : "Enable")
+                                                        </button>
+                                                    </form>
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-6">
+                            <h6 class="fw-bold text-body mb-3">
+                                <i class="bi bi-eye text-primary me-1"></i> ViewAnswerType
+                            </h6>
+                            <div class="table-responsive border rounded-3">
+                                <table class="table table-sm table-hover align-middle mb-0">
+                                    <thead class="bg-body-tertiary text-muted text-xs text-uppercase">
+                                        <tr>
+                                            <th class="ps-3">Code</th>
+                                            <th>Display Name</th>
+                                            <th>Status</th>
+                                            <th class="text-end pe-3">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var item in viewAnswerTypes)
+                                        {
+                                            <tr>
+                                                <td class="ps-3"><code>@item.Code</code></td>
+                                                <td>
+                                                    <div class="fw-semibold small text-body">@item.DisplayName</div>
+                                                    @if (!string.IsNullOrWhiteSpace(item.Description))
+                                                    {
+                                                        <div class="text-xs text-muted">@item.Description</div>
+                                                    }
+                                                </td>
+                                                <td>
+                                                    <span class="badge rounded-pill @(item.IsActive ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary")">
+                                                        @(item.IsActive ? "Active" : "Disabled")
+                                                    </span>
+                                                </td>
+                                                <td class="text-end pe-3">
+                                                    <form method="post" asp-controller="Admin" asp-action="ToggleLookupItem" class="d-inline">
+                                                        <input type="hidden" name="id" value="@item.Id" />
+                                                        <button type="submit" class="btn btn-outline-secondary btn-sm py-0 px-2">
+                                                            @(item.IsActive ? "Disable" : "Enable")
+                                                        </button>
+                                                    </form>
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Lookup Modal -->
+<div class="modal fade" id="addLookupModal" tabindex="-1" aria-labelledby="addLookupModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content bg-body">
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title fw-bold" id="addLookupModalLabel">Add System Lookup Item</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" asp-controller="Admin" asp-action="AddLookupItem">
+                <div class="modal-body d-flex flex-column gap-3">
+                    <div>
+                        <label for="lookupGroupName" class="form-label small fw-semibold">Lookup Group</label>
+                        <select id="lookupGroupName" name="groupName" class="form-select" required>
+                            <option value="ItemTypes">ItemTypes</option>
+                            <option value="ViewAnswerType">ViewAnswerType</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="lookupCode" class="form-label small fw-semibold">Code</label>
+                        <input id="lookupCode" name="code" class="form-control" required maxlength="60" placeholder="e.g., LAB_GUIDE" />
+                    </div>
+                    <div>
+                        <label for="lookupDisplayName" class="form-label small fw-semibold">Display Name</label>
+                        <input id="lookupDisplayName" name="displayName" class="form-control" required maxlength="100" placeholder="e.g., Lab Guide" />
+                    </div>
+                    <div>
+                        <label for="lookupDescription" class="form-label small fw-semibold">Description (Optional)</label>
+                        <input id="lookupDescription" name="description" class="form-control" maxlength="250" />
+                    </div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Lookup</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>

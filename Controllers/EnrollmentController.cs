@@ -98,51 +98,46 @@ public class EnrollmentController : Controller
             viewModel.Avatar = selectedStudent.Avatar;
             viewModel.IsActive = selectedStudent.IsActive;
 
-            // Load real student enrollments
-            var enrollments = await _enrollmentService.GetStudentEnrollmentsAsync(selectedStudent.Id);
-            var enrolledList = new List<StudentEnrollmentItemViewModel>();
+            // Load real student enrollments and batch-check learning activity in a single query
+            var enrollments = (await _enrollmentService.GetStudentEnrollmentsAsync(selectedStudent.Id)).ToList();
+            var enrolledCourseIdsList = enrollments.Select(e => e.CourseId).Distinct().ToList();
+            var activeCourseIds = await _enrollmentService.GetActiveCourseIdsForStudentAsync(selectedStudent.Id, enrolledCourseIdsList);
 
-            foreach (var e in enrollments)
+            var enrolledList = enrollments.Select(e => new StudentEnrollmentItemViewModel
             {
-                var hasActivity = await _enrollmentService.HasStudentLearningActivityAsync(selectedStudent.Id, e.CourseId);
-                enrolledList.Add(new StudentEnrollmentItemViewModel
-                {
-                    EnrollmentId = e.Id,
-                    CourseId = e.CourseId,
-                    CourseCode = e.Course.Code,
-                    CourseTitle = e.Course.Title,
-                    Description = e.Course.Description,
-                    Thumbnail = e.Course.Thumbnail,
-                    Status = e.Course.Status,
-                    TeacherName = e.Course.Teacher?.FullName ?? "Instructor",
-                    MajorName = e.Course.Major?.Name ?? "General",
-                    SemesterName = e.Course.Semester?.Name ?? "Current Term",
-                    EnrolledAt = e.EnrolledAt,
-                    HasLearningActivity = hasActivity
-                });
-            }
+                EnrollmentId = e.Id,
+                CourseId = e.CourseId,
+                CourseCode = e.Course.Code,
+                CourseTitle = e.Course.Title,
+                Description = e.Course.Description,
+                Thumbnail = e.Course.Thumbnail,
+                Status = e.Course.Status,
+                TeacherName = e.Course.Teacher?.FullName ?? "Instructor",
+                MajorName = e.Course.Major?.Name ?? "General",
+                SemesterName = e.Course.Semester?.Name ?? "Current Term",
+                EnrolledAt = e.EnrolledAt,
+                HasLearningActivity = activeCourseIds.Contains(e.CourseId)
+            }).ToList();
 
             viewModel.EnrolledCourses = enrolledList;
 
-            // Load available courses from SQL Server
-            var allCourses = await _context.Courses
+            var enrolledCourseIds = enrolledCourseIdsList.ToHashSet();
+
+            // Project available courses directly in SQL without loading full entities
+            viewModel.AvailableCourses = await _context.Courses
                 .AsNoTracking()
-                .Include(c => c.Teacher)
                 .Where(c => c.Status != CourseStatus.Archived)
                 .OrderBy(c => c.Title)
+                .Select(c => new AvailableCourseOptionViewModel
+                {
+                    CourseId = c.Id,
+                    Title = c.Title,
+                    Code = c.Code,
+                    TeacherName = c.Teacher != null ? c.Teacher.FullName : "Instructor",
+                    Status = c.Status,
+                    IsAlreadyEnrolled = enrolledCourseIds.Contains(c.Id)
+                })
                 .ToListAsync();
-
-            var enrolledCourseIds = enrolledList.Select(e => e.CourseId).ToHashSet();
-
-            viewModel.AvailableCourses = allCourses.Select(c => new AvailableCourseOptionViewModel
-            {
-                CourseId = c.Id,
-                Title = c.Title,
-                Code = c.Code,
-                TeacherName = c.Teacher?.FullName ?? "Instructor",
-                Status = c.Status,
-                IsAlreadyEnrolled = enrolledCourseIds.Contains(c.Id)
-            }).ToList();
         }
 
         return View(viewModel);
@@ -263,25 +258,22 @@ public class EnrollmentController : Controller
             return Forbid();
         }
 
-        var enrollments = await _enrollmentService.GetCourseEnrollmentsAsync(courseId);
-        var enrolledStudentsList = new List<CourseStudentEnrollmentViewModel>();
+        var enrollments = (await _enrollmentService.GetCourseEnrollmentsAsync(courseId)).ToList();
+        var studentIds = enrollments.Select(e => e.StudentId).Distinct().ToList();
+        var activeStudentIds = await _enrollmentService.GetActiveStudentIdsForCourseAsync(courseId, studentIds);
 
-        foreach (var e in enrollments)
+        var enrolledStudentsList = enrollments.Select(e => new CourseStudentEnrollmentViewModel
         {
-            var hasActivity = await _enrollmentService.HasStudentLearningActivityAsync(e.StudentId, courseId);
-            enrolledStudentsList.Add(new CourseStudentEnrollmentViewModel
-            {
-                EnrollmentId = e.Id,
-                StudentId = e.StudentId,
-                FullName = e.Student?.FullName ?? "Unknown",
-                Email = e.Student?.Email ?? string.Empty,
-                UniversityId = e.Student?.UniversityId,
-                Avatar = e.Student?.Avatar,
-                IsActive = e.Student?.IsActive ?? false,
-                EnrolledAt = e.EnrolledAt,
-                HasLearningActivity = hasActivity
-            });
-        }
+            EnrollmentId = e.Id,
+            StudentId = e.StudentId,
+            FullName = e.Student?.FullName ?? "Unknown",
+            Email = e.Student?.Email ?? string.Empty,
+            UniversityId = e.Student?.UniversityId,
+            Avatar = e.Student?.Avatar,
+            IsActive = e.Student?.IsActive ?? false,
+            EnrolledAt = e.EnrolledAt,
+            HasLearningActivity = activeStudentIds.Contains(e.StudentId)
+        }).ToList();
 
         // Retrieve available students not yet enrolled (for Admin "+ Enroll Student" modal)
         var enrolledStudentIds = enrolledStudentsList.Select(s => s.StudentId).ToHashSet();

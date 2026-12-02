@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using AUBDigitalAcademy.Data;
 using AUBDigitalAcademy.Models;
 using AUBDigitalAcademy.Models.Enums;
+using AUBDigitalAcademy.Models.ViewModels;
 using AUBDigitalAcademy.Services.Interfaces;
 
 namespace AUBDigitalAcademy.Services.Implementations;
@@ -36,6 +37,84 @@ public class CourseService : ICourseService
             .AsSplitQuery()
             .OrderByDescending(c => c.CreatedAt)
             .ToListAsync();
+    }
+
+    public async Task<(PagedResult<Course> PageResult, CourseCatalogSummary Summary)> GetCoursesPagedAsync(
+        string? status = null,
+        string? search = null,
+        int? categoryId = null,
+        int page = 1,
+        int pageSize = 20)
+    {
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var totalCourses = await _context.Courses.CountAsync();
+        var publishedCourses = await _context.Courses.CountAsync(c => c.Status == CourseStatus.Published);
+        var draftCourses = await _context.Courses.CountAsync(c => c.Status == CourseStatus.Draft);
+        var archivedCourses = await _context.Courses.CountAsync(c => c.Status == CourseStatus.Archived);
+        var totalModules = await _context.Chapters.CountAsync();
+        var totalItems = await _context.CourseItems.CountAsync();
+
+        var query = _context.Courses.AsNoTracking().AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(status) &&
+            !status.Equals("all", StringComparison.OrdinalIgnoreCase) &&
+            Enum.TryParse<CourseStatus>(status, ignoreCase: true, out var parsedStatus))
+        {
+            query = query.Where(c => c.Status == parsedStatus);
+        }
+
+        if (categoryId.HasValue && categoryId.Value > 0)
+        {
+            query = query.Where(c => c.Major != null && c.Major.CategoryId == categoryId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(c =>
+                c.Title.ToLower().Contains(term) ||
+                c.Code.ToLower().Contains(term) ||
+                (c.Major != null && c.Major.Name.ToLower().Contains(term)) ||
+                (c.Major != null && c.Major.Category != null && c.Major.Category.Name.ToLower().Contains(term)) ||
+                (c.Teacher != null && c.Teacher.FullName.ToLower().Contains(term)));
+        }
+
+        var filteredCount = await query.CountAsync();
+        var totalPages = Math.Max(1, (int)Math.Ceiling((double)filteredCount / pageSize));
+        var currentPage = Math.Clamp(page, 1, totalPages);
+
+        var items = await query
+            .Include(c => c.Major)
+                .ThenInclude(m => m.Category)
+            .Include(c => c.Semester)
+            .Include(c => c.Teacher)
+            .Include(c => c.Chapters)
+                .ThenInclude(ch => ch.CourseItems)
+            .Include(c => c.Enrollments)
+            .AsSplitQuery()
+            .OrderByDescending(c => c.CreatedAt)
+            .Skip((currentPage - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        var summary = new CourseCatalogSummary(
+            totalCourses,
+            publishedCourses,
+            draftCourses,
+            archivedCourses,
+            totalModules,
+            totalItems);
+
+        var paged = new PagedResult<Course>
+        {
+            Items = items,
+            Page = currentPage,
+            PageSize = pageSize,
+            TotalCount = filteredCount
+        };
+
+        return (paged, summary);
     }
 
     public async Task<Course?> GetCourseByIdAsync(int id)

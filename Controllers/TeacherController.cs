@@ -278,7 +278,7 @@ public class TeacherController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Grades(int? courseId = null)
+    public async Task<IActionResult> Grades(int? courseId = null, int page = 1, int pageSize = 20)
     {
         ViewData["Title"] = "Student Grades";
         ViewData["ActivePage"] = "Grades";
@@ -286,8 +286,22 @@ public class TeacherController : Controller
         var teacherId = await GetCurrentTeacherIdAsync();
         if (string.IsNullOrEmpty(teacherId)) return RedirectToAction("Login", "Account");
 
-        var grades = await _teacherService.GetTeacherGradesAsync(teacherId, courseId);
-        return View(grades);
+        var paged = await _teacherService.GetTeacherGradesPagedAsync(teacherId, courseId, page, pageSize);
+        ViewBag.Pagination = new PaginationViewModel
+        {
+            Page = paged.Page,
+            PageSize = paged.PageSize,
+            TotalCount = paged.TotalCount,
+            Action = nameof(Grades),
+            Controller = "Teacher",
+            ItemLabel = "grade records",
+            RouteValues = new Dictionary<string, string?>
+            {
+                ["courseId"] = courseId?.ToString()
+            }
+        };
+
+        return View(paged.Items);
     }
 
     [HttpGet]
@@ -301,6 +315,82 @@ public class TeacherController : Controller
 
         var quizzes = await _teacherService.GetTeacherQuizzesAsync(teacherId, courseId);
         return View(quizzes);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> QuizSubmissions(int quizId)
+    {
+        ViewData["Title"] = "Quiz Submissions";
+        ViewData["ActivePage"] = "Quizzes";
+
+        var teacherId = await GetCurrentTeacherIdAsync();
+        if (string.IsNullOrEmpty(teacherId)) return RedirectToAction("Login", "Account");
+
+        var isAdmin = User.IsInRole("Admin");
+        var model = await _teacherService.GetQuizSubmissionsAsync(quizId, teacherId, allowAdminOverride: isAdmin);
+        if (model == null)
+        {
+            var quizCourseId = await _context.Quizzes
+                .AsNoTracking()
+                .Where(q => q.Id == quizId)
+                .Select(q => (int?)q.CourseItem.Chapter.CourseId)
+                .FirstOrDefaultAsync();
+
+            if (quizCourseId.HasValue && !isAdmin && !await _teacherService.HasAccessToCourseAsync(quizCourseId.Value, teacherId))
+            {
+                return Forbid();
+            }
+
+            TempData["ErrorMessage"] = "Quiz not found.";
+            return RedirectToAction(nameof(Quizzes));
+        }
+
+        return View(model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> GradeQuizSubmission(
+        int submissionId,
+        int quizId,
+        Dictionary<int, double>? questionScores,
+        Dictionary<int, string?>? questionFeedback)
+    {
+        var teacherId = await GetCurrentTeacherIdAsync();
+        if (string.IsNullOrEmpty(teacherId)) return RedirectToAction("Login", "Account");
+
+        var isAdmin = User.IsInRole("Admin");
+        var submissionCourse = await _context.QuizSubmissions
+            .AsNoTracking()
+            .Where(s => s.Id == submissionId)
+            .Select(s => new { s.QuizId, CourseId = s.Quiz.CourseItem.Chapter.CourseId })
+            .FirstOrDefaultAsync();
+
+        if (submissionCourse != null && !isAdmin && !await _teacherService.CanGradeCourseAsync(submissionCourse.CourseId, teacherId))
+        {
+            return Forbid();
+        }
+
+        var result = await _teacherService.GradeQuizSubmissionAsync(
+            submissionId,
+            questionScores ?? new Dictionary<int, double>(),
+            questionFeedback,
+            teacherId,
+            allowAdminOverride: isAdmin);
+
+        if (result.Success)
+        {
+            TempData["SuccessMessage"] = result.Message;
+        }
+        else
+        {
+            TempData["ErrorMessage"] = result.Message;
+        }
+
+        int targetQuizId = quizId > 0 ? quizId : (submissionCourse?.QuizId ?? 0);
+        return targetQuizId > 0
+            ? RedirectToAction(nameof(QuizSubmissions), new { quizId = targetQuizId })
+            : RedirectToAction(nameof(Quizzes));
     }
 
     [HttpGet]

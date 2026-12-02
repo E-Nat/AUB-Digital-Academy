@@ -28,6 +28,17 @@ public class QuizSubmission
 
     public bool IsAutoFinalized { get; set; }
 
+    public bool RequiresManualGrading { get; set; }
+
+    public bool IsManualGradingCompleted { get; set; }
+
+    public DateTime? GradedAt { get; set; }
+
+    public string? GradedById { get; set; }
+
+    [ForeignKey(nameof(GradedById))]
+    public virtual User? GradedBy { get; set; }
+
     public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
 
     public virtual ICollection<QuizSubmissionAnswer> Answers { get; set; } = new List<QuizSubmissionAnswer>();

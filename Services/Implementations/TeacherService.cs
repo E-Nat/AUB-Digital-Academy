@@ -629,18 +629,64 @@ public class TeacherService : ITeacherService
 
     public async Task<IEnumerable<TeacherGradeItemViewModel>> GetTeacherGradesAsync(string teacherId, int? courseId = null)
     {
+        var query = await BuildTeacherGradesQueryAsync(teacherId, courseId);
+        if (query == null) return Enumerable.Empty<TeacherGradeItemViewModel>();
+
+        return await query
+            .OrderByDescending(g => g.Date)
+            .ThenBy(g => g.StudentName)
+            .ThenBy(g => g.AssessmentTitle)
+            .ToListAsync();
+    }
+
+    public async Task<PagedResult<TeacherGradeItemViewModel>> GetTeacherGradesPagedAsync(string teacherId, int? courseId = null, int page = 1, int pageSize = 20)
+    {
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var query = await BuildTeacherGradesQueryAsync(teacherId, courseId);
+        if (query == null)
+        {
+            return new PagedResult<TeacherGradeItemViewModel>
+            {
+                Page = 1,
+                PageSize = pageSize,
+                TotalCount = 0
+            };
+        }
+
+        var totalCount = await query.CountAsync();
+        var totalPages = Math.Max(1, (int)Math.Ceiling((double)totalCount / pageSize));
+        var currentPage = Math.Clamp(page, 1, totalPages);
+
+        var items = await query
+            .OrderByDescending(g => g.Date)
+            .ThenBy(g => g.StudentName)
+            .ThenBy(g => g.AssessmentTitle)
+            .Skip((currentPage - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        return new PagedResult<TeacherGradeItemViewModel>
+        {
+            Items = items,
+            Page = currentPage,
+            PageSize = pageSize,
+            TotalCount = totalCount
+        };
+    }
+
+    private async Task<IQueryable<TeacherGradeItemViewModel>?> BuildTeacherGradesQueryAsync(string teacherId, int? courseId)
+    {
         var authorizedCourseIds = await GetAuthorizedCourseIdsAsync(teacherId);
-        if (!authorizedCourseIds.Any()) return Enumerable.Empty<TeacherGradeItemViewModel>();
+        if (!authorizedCourseIds.Any()) return null;
 
         if (courseId.HasValue && courseId.Value > 0)
         {
-            if (!authorizedCourseIds.Contains(courseId.Value)) return Enumerable.Empty<TeacherGradeItemViewModel>();
+            if (!authorizedCourseIds.Contains(courseId.Value)) return null;
             authorizedCourseIds = new List<int> { courseId.Value };
         }
 
         // 1. Latest Graded Assignment Submission per (AssignmentId, StudentId)
-        // Deterministic ordering: (GradedAt ?? SubmittedAt) DESC, SubmittedAt DESC, Id DESC
-        var assignmentGrades = await _context.AssignmentSubmissions
+        var assignmentGrades = _context.AssignmentSubmissions
             .AsNoTracking()
             .Where(s => authorizedCourseIds.Contains(s.Assignment.CourseItem.Chapter.CourseId) &&
                         s.Status == SubmissionStatus.Graded &&
@@ -667,12 +713,10 @@ public class TeacherService : ITeacherService
                 MaxScore = s.Assignment.MaxScore > 0 ? s.Assignment.MaxScore : 100.0,
                 IsPassed = s.Score!.Value >= ((s.Assignment.MaxScore > 0 ? s.Assignment.MaxScore : 100.0) * 0.5),
                 Date = s.GradedAt ?? s.SubmittedAt
-            })
-            .ToListAsync();
+            });
 
         // 2. Highest-Scoring Quiz Submission per (QuizId, StudentId)
-        // Deterministic tie-breaker: Score DESC, SubmittedAt DESC, Id DESC
-        var quizGrades = await _context.QuizSubmissions
+        var quizGrades = _context.QuizSubmissions
             .AsNoTracking()
             .Where(q => authorizedCourseIds.Contains(q.Quiz.CourseItem.Chapter.CourseId) &&
                         !_context.QuizSubmissions.Any(other =>
@@ -695,14 +739,9 @@ public class TeacherService : ITeacherService
                 MaxScore = 100.0,
                 IsPassed = q.IsPassed,
                 Date = q.SubmittedAt
-            })
-            .ToListAsync();
+            });
 
-        return assignmentGrades
-            .Concat(quizGrades)
-            .OrderByDescending(g => g.Date)
-            .ThenBy(g => g.StudentName)
-            .ThenBy(g => g.AssessmentTitle);
+        return assignmentGrades.Concat(quizGrades);
     }
 
     public async Task<IEnumerable<TeacherQuizItemViewModel>> GetTeacherQuizzesAsync(string teacherId, int? courseId = null)
@@ -740,8 +779,256 @@ public class TeacherService : ITeacherService
             IsPublished = q.IsPublished,
             QuestionCount = q.Questions.Count,
             TotalAttempts = q.Submissions.Count,
-            AverageScore = q.Submissions.Any() ? Math.Round(q.Submissions.Average(s => s.Score), 1) : 0.0
+            AverageScore = q.Submissions.Any() ? Math.Round(q.Submissions.Average(s => s.Score), 1) : 0.0,
+            HasEssayQuestions = q.Questions.Any(qu => qu.Type == QuestionType.Essay),
+            PendingGradingCount = q.Submissions.Count(s => s.RequiresManualGrading && !s.IsManualGradingCompleted)
         });
+    }
+
+    public async Task<TeacherQuizSubmissionListViewModel?> GetQuizSubmissionsAsync(int quizId, string teacherId, bool allowAdminOverride = false)
+    {
+        if (quizId <= 0 || string.IsNullOrWhiteSpace(teacherId))
+        {
+            return null;
+        }
+
+        var quiz = await _context.Quizzes
+            .AsNoTracking()
+            .Include(q => q.CourseItem)
+                .ThenInclude(ci => ci.Chapter)
+                    .ThenInclude(ch => ch.Course)
+            .Include(q => q.Questions.OrderBy(qu => qu.Order))
+            .Include(q => q.Submissions)
+                .ThenInclude(s => s.Student)
+            .Include(q => q.Submissions)
+                .ThenInclude(s => s.GradedBy)
+            .Include(q => q.Submissions)
+                .ThenInclude(s => s.Answers)
+                    .ThenInclude(a => a.SelectedOption)
+            .FirstOrDefaultAsync(q => q.Id == quizId);
+
+        if (quiz == null || quiz.CourseItem?.Chapter?.Course == null)
+        {
+            return null;
+        }
+
+        var course = quiz.CourseItem.Chapter.Course;
+        if (!allowAdminOverride && !await HasAccessToCourseAsync(course.Id, teacherId))
+        {
+            return null;
+        }
+
+        bool canGrade = allowAdminOverride || await CanGradeCourseAsync(course.Id, teacherId);
+        var orderedQuestions = quiz.Questions.OrderBy(q => q.Order).ToList();
+        double totalPoints = orderedQuestions.Sum(q => q.Points > 0 ? q.Points : 1.0);
+
+        // Compute per-student attempt numbering
+        var attemptNumberBySubId = quiz.Submissions
+            .GroupBy(s => s.StudentId)
+            .SelectMany(g => g.OrderBy(s => s.SubmittedAt).ThenBy(s => s.Id).Select((s, idx) => new { s.Id, AttemptNumber = idx + 1 }))
+            .ToDictionary(x => x.Id, x => x.AttemptNumber);
+
+        var submissions = quiz.Submissions
+            .OrderByDescending(s => s.RequiresManualGrading && !s.IsManualGradingCompleted)
+            .ThenByDescending(s => s.SubmittedAt)
+            .Select(s =>
+            {
+                var answerMap = s.Answers.ToDictionary(a => a.QuestionId);
+                double earnedPoints = s.Answers.Any() ? s.Answers.Sum(a => a.PointsEarned) : Math.Round((s.Score / 100.0) * totalPoints, 2);
+
+                return new TeacherQuizSubmissionItemViewModel
+                {
+                    SubmissionId = s.Id,
+                    QuizId = quiz.Id,
+                    StudentId = s.StudentId,
+                    StudentName = s.Student?.FullName ?? s.Student?.UserName ?? "Student",
+                    StudentEmail = s.Student?.Email ?? "",
+                    StudentUniversityId = s.Student?.UniversityId,
+                    AttemptNumber = attemptNumberBySubId.GetValueOrDefault(s.Id, 1),
+                    Score = s.Score,
+                    EarnedPoints = earnedPoints,
+                    TotalPoints = totalPoints,
+                    IsPassed = s.IsPassed,
+                    IsAutoFinalized = s.IsAutoFinalized,
+                    RequiresManualGrading = s.RequiresManualGrading,
+                    IsManualGradingCompleted = s.IsManualGradingCompleted,
+                    SubmittedAt = s.SubmittedAt,
+                    GradedAt = s.GradedAt,
+                    GradedByName = s.GradedBy?.FullName ?? s.GradedBy?.UserName,
+                    CanGrade = canGrade,
+                    Answers = orderedQuestions.Select(q =>
+                    {
+                        answerMap.TryGetValue(q.Id, out var ans);
+                        return new TeacherQuizAnswerDetailViewModel
+                        {
+                            QuestionId = q.Id,
+                            QuestionText = q.Text,
+                            Type = q.Type,
+                            MaxPoints = q.Points > 0 ? q.Points : 1.0,
+                            EarnedPoints = ans?.PointsEarned ?? 0.0,
+                            IsCorrect = ans?.IsCorrect,
+                            AnswerText = q.Type == QuestionType.Essay
+                                ? ans?.AnswerText
+                                : (ans?.SelectedOption?.Text ?? ans?.AnswerText),
+                            Feedback = ans?.Feedback
+                        };
+                    }).ToList()
+                };
+            }).ToList();
+
+        return new TeacherQuizSubmissionListViewModel
+        {
+            QuizId = quiz.Id,
+            CourseItemId = quiz.CourseItemId,
+            CourseId = course.Id,
+            CourseCode = course.Code,
+            CourseTitle = course.Title,
+            QuizTitle = quiz.CourseItem.Title,
+            PassingScore = quiz.PassingScore > 0 ? quiz.PassingScore : 50.0,
+            CanGrade = canGrade,
+            Submissions = submissions
+        };
+    }
+
+    public async Task<TeacherGradingResult> GradeQuizSubmissionAsync(
+        int submissionId,
+        Dictionary<int, double> questionScores,
+        Dictionary<int, string?>? questionFeedback,
+        string teacherId,
+        bool allowAdminOverride = false)
+    {
+        if (submissionId <= 0 || string.IsNullOrWhiteSpace(teacherId))
+        {
+            return new TeacherGradingResult { Success = false, Message = "Invalid quiz submission ID." };
+        }
+
+        var submission = await _context.QuizSubmissions
+            .Include(s => s.Quiz)
+                .ThenInclude(q => q.CourseItem)
+                    .ThenInclude(ci => ci.Chapter)
+                        .ThenInclude(ch => ch.Course)
+            .Include(s => s.Quiz)
+                .ThenInclude(q => q.Questions)
+            .Include(s => s.Answers)
+            .FirstOrDefaultAsync(s => s.Id == submissionId);
+
+        if (submission == null || submission.Quiz?.CourseItem?.Chapter?.Course == null)
+        {
+            return new TeacherGradingResult { Success = false, Message = "Quiz submission not found." };
+        }
+
+        var course = submission.Quiz.CourseItem.Chapter.Course;
+        if (!allowAdminOverride && !await CanGradeCourseAsync(course.Id, teacherId))
+        {
+            _logger.LogWarning("User {TeacherId} attempted unauthorized essay grading on QuizSubmission {SubmissionId} for course {CourseId}.",
+                teacherId, submissionId, course.Id);
+            return new TeacherGradingResult { Success = false, Message = "Unauthorized: You do not have grading authorization for this quiz." };
+        }
+
+        var quiz = submission.Quiz;
+        var orderedQuestions = quiz.Questions.OrderBy(q => q.Order).ToList();
+        var essayQuestions = orderedQuestions.Where(q => q.Type == QuestionType.Essay).ToList();
+
+        if (essayQuestions.Count == 0)
+        {
+            return new TeacherGradingResult { Success = false, Message = "This quiz does not contain any essay questions requiring manual grading." };
+        }
+
+        var answerByQuestionId = submission.Answers.ToDictionary(a => a.QuestionId);
+        var scores = questionScores ?? new Dictionary<int, double>();
+        var feedbackMap = questionFeedback ?? new Dictionary<int, string?>();
+
+        foreach (var eq in essayQuestions)
+        {
+            double maxPts = eq.Points > 0 ? eq.Points : 1.0;
+            if (!scores.TryGetValue(eq.Id, out var awardedPts))
+            {
+                continue;
+            }
+
+            if (double.IsNaN(awardedPts) || double.IsInfinity(awardedPts) || awardedPts < 0 || awardedPts > maxPts)
+            {
+                return new TeacherGradingResult
+                {
+                    Success = false,
+                    Message = $"Score for question '{eq.Text}' must be between 0 and {maxPts}."
+                };
+            }
+
+            if (!answerByQuestionId.TryGetValue(eq.Id, out var answerRow))
+            {
+                answerRow = new QuizSubmissionAnswer
+                {
+                    QuizSubmissionId = submission.Id,
+                    QuestionId = eq.Id,
+                    SelectedOptionId = null,
+                    AnswerText = null,
+                    CreatedAt = submission.SubmittedAt
+                };
+                _context.QuizSubmissionAnswers.Add(answerRow);
+                submission.Answers.Add(answerRow);
+                answerByQuestionId[eq.Id] = answerRow;
+            }
+
+            answerRow.PointsEarned = Math.Round(awardedPts, 2);
+            answerRow.IsCorrect = awardedPts >= (maxPts * 0.5);
+            if (feedbackMap.TryGetValue(eq.Id, out var fb))
+            {
+                var trimmedFb = fb?.Trim();
+                answerRow.Feedback = string.IsNullOrEmpty(trimmedFb)
+                    ? null
+                    : (trimmedFb.Length > 2000 ? trimmedFb[..2000] : trimmedFb);
+            }
+        }
+
+        double totalPoints = orderedQuestions.Sum(q => q.Points > 0 ? q.Points : 1.0);
+        double totalEarned = submission.Answers.Sum(a => a.PointsEarned);
+        double percentageScore = totalPoints > 0 ? Math.Round((totalEarned / totalPoints) * 100.0, 2) : 0.0;
+        double passingThreshold = quiz.PassingScore > 0 ? quiz.PassingScore : 50.0;
+
+        bool allEssaysGraded = essayQuestions.All(eq =>
+            answerByQuestionId.TryGetValue(eq.Id, out var ans) && ans.IsCorrect.HasValue);
+
+        submission.RequiresManualGrading = true;
+        submission.IsManualGradingCompleted = allEssaysGraded;
+        submission.Score = percentageScore;
+        submission.IsPassed = allEssaysGraded && totalPoints > 0 && percentageScore >= passingThreshold;
+        submission.GradedAt = DateTime.UtcNow;
+        submission.GradedById = teacherId;
+
+        await _context.SaveChangesAsync();
+
+        try
+        {
+            var quizTitle = quiz.CourseItem.Title ?? "Quiz";
+            _context.Notifications.Add(new Notification
+            {
+                UserId = submission.StudentId,
+                Type = NotificationType.GradeReleased,
+                Title = $"Quiz Graded: {quizTitle}",
+                Message = $"Your essay quiz submission for {quizTitle} has been graded: {percentageScore}% ({(submission.IsPassed ? "Passed" : "Not Passed")}).",
+                TargetUrl = $"/Student/Course/{course.Id}/Quiz/{quiz.CourseItemId}/Result/{submission.Id}",
+                IsRead = false,
+                CreatedAt = DateTime.UtcNow
+            });
+            await _context.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to dispatch grade released notification for QuizSubmission {SubmissionId}.", submissionId);
+        }
+
+        _logger.LogInformation("QuizSubmission {SubmissionId} essay responses graded by user {TeacherId}: Score={Score}%, Passed={IsPassed}.",
+            submissionId, teacherId, submission.Score, submission.IsPassed);
+
+        return new TeacherGradingResult
+        {
+            Success = true,
+            Message = allEssaysGraded
+                ? $"Quiz submission graded ({percentageScore}%)."
+                : "Partial essay scores saved.",
+            SubmissionId = submission.Id
+        };
     }
 
     public async Task<IEnumerable<TeacherBookItemViewModel>> GetTeacherBooksAsync(string teacherId, int? courseId = null)

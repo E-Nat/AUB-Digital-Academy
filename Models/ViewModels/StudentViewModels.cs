@@ -199,6 +199,7 @@ public class StudentQuizPlayerViewModel
     public DateTime ServerNowUtc { get; set; } = DateTime.UtcNow;
     public string? ExpiredAttemptNotice { get; set; }
     public Dictionary<int, int> SavedAnswers { get; set; } = new();
+    public Dictionary<int, string> SavedEssayAnswers { get; set; } = new();
     public int MaxAttempts { get; set; } = 3;
     public double PassingScore { get; set; } = 60.0;
     public bool IsPublished { get; set; }
@@ -218,6 +219,8 @@ public class StudentQuizPlayerViewModel
     public double? BestScore { get; set; }
     public bool? LatestIsPassed { get; set; }
     public bool LatestIsAutoFinalized { get; set; }
+    public bool LatestRequiresManualGrading { get; set; }
+    public bool LatestIsManualGradingCompleted { get; set; }
     public int? LatestCorrectQuestionsCount { get; set; }
     public int? LatestTotalQuestionsCount { get; set; }
     public DateTime? LatestSubmittedAt { get; set; }
@@ -272,6 +275,11 @@ public class StudentQuizResultViewModel
     public double Score { get; set; }
     public double? BestScore { get; set; }
     public bool IsPassed { get; set; }
+    public bool RequiresManualGrading { get; set; }
+    public bool IsManualGradingCompleted { get; set; }
+    public bool IsPendingManualGrading => RequiresManualGrading && !IsManualGradingCompleted;
+    public DateTime? GradedAt { get; set; }
+    public string? GradedByName { get; set; }
     public DateTime? StartedAtUtc { get; set; }
     public bool IsAutoFinalized { get; set; }
     public DateTime SubmittedAt { get; set; }
@@ -288,9 +296,13 @@ public class StudentQuestionResultItemViewModel
 {
     public int QuestionId { get; set; }
     public string Text { get; set; } = string.Empty;
+    public AUBDigitalAcademy.Models.Enums.QuestionType Type { get; set; }
     public double Points { get; set; }
     public double EarnedPoints { get; set; }
     public bool IsCorrect { get; set; }
+    public bool IsPendingManualGrade { get; set; }
+    public string? StudentAnswerText { get; set; }
+    public string? GraderFeedback { get; set; }
     public int? SelectedOptionId { get; set; }
     public string? SelectedOptionText { get; set; }
     public List<StudentOptionResultItemViewModel> Options { get; set; } = new();

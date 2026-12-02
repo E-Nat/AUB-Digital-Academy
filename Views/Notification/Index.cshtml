@@ -112,13 +112,13 @@
                                         <form asp-controller="Notification" asp-action="DeleteAnnouncement" method="post" onsubmit="return confirm('Are you sure you want to delete this announcement?');" class="d-inline">
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="id" value="@ann.Id" />
-                                            <button type="submit" class="btn btn-sm btn-outline-danger border-0 py-1 px-2" title="Delete Announcement">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger border-0 py-1 px-2" title="Delete Announcement" aria-label="Delete announcement @ann.Title">
                                                 <i class="bi bi-trash"></i>
                                             </button>
                                         </form>
                                     }
                                 </div>
-                                <h5 class="fw-bold text-dark mb-2">@ann.Title</h5>
+                                <h5 class="fw-bold text-body mb-2">@ann.Title</h5>
                                 <div class="text-secondary small mb-0" style="white-space: pre-wrap;">@Html.Raw(HtmlSanitizer.SanitizeLessonHtml(ann.Content))</div>
                             </div>
                         }
@@ -134,9 +134,9 @@
 
                 @if (displayList.Count == 0)
                 {
-                    <div class="card border rounded-3 p-5 text-center text-muted shadow-sm bg-white">
+                    <div class="card border rounded-3 p-5 text-center text-muted shadow-sm bg-body">
                         <i class="bi bi-bell-slash fs-1 d-block mb-3 text-secondary opacity-50"></i>
-                        <h5 class="fw-bold text-dark">No Notifications</h5>
+                        <h5 class="fw-bold text-body">No Notifications</h5>
                         <p class="small text-muted mb-0">@(activeTab == "unread" ? "You have read all of your notifications." : "You have no notifications in your history.")</p>
                     </div>
                 }
@@ -145,7 +145,7 @@
                     <div class="d-flex flex-column gap-2">
                         @foreach (var n in displayList)
                         {
-                            <div class="card border rounded-3 p-3 shadow-sm @(n.IsRead ? "bg-white" : "bg-primary-subtle bg-opacity-10 border-primary border-opacity-25")">
+                            <div class="card border rounded-3 p-3 shadow-sm @(n.IsRead ? "bg-body" : "bg-primary-subtle bg-opacity-10 border-primary border-opacity-25")">
                                 <div class="d-flex align-items-start gap-3">
                                     <div class="flex-shrink-0 mt-1">
                                         <i class="bi @n.IconClass fs-4"></i>
@@ -154,7 +154,7 @@
                                         <div class="d-flex align-items-center justify-content-between gap-2 mb-1 flex-wrap">
                                             <div class="d-flex align-items-center gap-2 flex-wrap">
                                                 <span class="badge @n.BadgeBgClass rounded-pill" style="font-size: 0.7rem;">@n.TypeDisplay</span>
-                                                <span class="fw-bold text-dark small">@n.Title</span>
+                                                <span class="fw-bold text-body small">@n.Title</span>
                                             </div>
                                             <div class="d-flex align-items-center gap-2">
                                                 <small class="text-muted" style="font-size: 0.75rem;">@n.RelativeTime</small>
@@ -163,7 +163,7 @@
                                                     <form asp-controller="Notification" asp-action="MarkAsRead" method="post" class="d-inline">
                                                         @Html.AntiForgeryToken()
                                                         <input type="hidden" name="id" value="@n.Id" />
-                                                        <button type="submit" class="btn btn-sm btn-link text-primary p-0" title="Mark as read">
+                                                        <button type="submit" class="btn btn-sm btn-link text-primary p-0" title="Mark as read" aria-label="Mark notification as read">
                                                             <i class="bi bi-check2"></i>
                                                         </button>
                                                     </form>

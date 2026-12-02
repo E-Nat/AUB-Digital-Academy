@@ -2,8 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using AUBDigitalAcademy.Data;
 using AUBDigitalAcademy.Models;
 using AUBDigitalAcademy.Models.Enums;
@@ -16,13 +15,34 @@ namespace AUBDigitalAcademy.Controllers;
 public class AcademicController : Controller
 {
     private readonly ICourseService _courseService;
-    private readonly ApplicationDbContext _context;
+    private readonly IAcademicLookupService _academicLookupService;
     private readonly UserManager<User> _userManager;
     private readonly ILogger<AcademicController> _logger;
     private readonly ICurriculumService _curriculumService;
     private readonly IHtmlSanitizationService _htmlSanitizer;
     private readonly IVideoStorageService? _videoStorageService;
     private readonly IBookStorageService? _bookStorageService;
+
+    [Microsoft.Extensions.DependencyInjection.ActivatorUtilitiesConstructor]
+    public AcademicController(
+        ICourseService courseService,
+        IAcademicLookupService academicLookupService,
+        UserManager<User> userManager,
+        ILogger<AcademicController> logger,
+        ICurriculumService curriculumService,
+        IHtmlSanitizationService? htmlSanitizer = null,
+        IVideoStorageService? videoStorageService = null,
+        IBookStorageService? bookStorageService = null)
+    {
+        _courseService = courseService;
+        _academicLookupService = academicLookupService;
+        _userManager = userManager;
+        _logger = logger;
+        _htmlSanitizer = htmlSanitizer ?? new AUBDigitalAcademy.Services.Implementations.HtmlSanitizationService();
+        _curriculumService = curriculumService;
+        _videoStorageService = videoStorageService;
+        _bookStorageService = bookStorageService;
+    }
 
     public AcademicController(
         ICourseService courseService,
@@ -32,14 +52,15 @@ public class AcademicController : Controller
         ICurriculumService? curriculumService = null,
         IHtmlSanitizationService? htmlSanitizer = null,
         IVideoStorageService? videoStorageService = null,
-        IBookStorageService? bookStorageService = null)
+        IBookStorageService? bookStorageService = null,
+        IAcademicLookupService? academicLookupService = null)
     {
         _courseService = courseService;
-        _context = context;
+        _academicLookupService = academicLookupService ?? new AUBDigitalAcademy.Services.Implementations.AcademicLookupService(context, NullLogger<AUBDigitalAcademy.Services.Implementations.AcademicLookupService>.Instance);
         _userManager = userManager;
         _logger = logger;
         _htmlSanitizer = htmlSanitizer ?? new AUBDigitalAcademy.Services.Implementations.HtmlSanitizationService();
-        _curriculumService = curriculumService ?? new AUBDigitalAcademy.Services.Implementations.CurriculumService(context, new LoggerFactory().CreateLogger<AUBDigitalAcademy.Services.Implementations.CurriculumService>(), null, _htmlSanitizer);
+        _curriculumService = curriculumService ?? new AUBDigitalAcademy.Services.Implementations.CurriculumService(context, NullLogger<AUBDigitalAcademy.Services.Implementations.CurriculumService>.Instance, null, _htmlSanitizer);
         _videoStorageService = videoStorageService;
         _bookStorageService = bookStorageService;
     }
@@ -87,60 +108,39 @@ public class AcademicController : Controller
             return false;
         }
 
-        return await _context.Courses
-            .AsNoTracking()
-            .AnyAsync(c => c.Id == courseId.Value && c.TeacherId == currentUserId);
+        return await _academicLookupService.IsCourseTeacherAsync(courseId.Value, currentUserId);
     }
 
     private Task<int?> ResolveCourseIdFromChapterAsync(int chapterId)
-    {
-        return chapterId <= 0
-            ? Task.FromResult<int?>(null)
-            : _context.Chapters.AsNoTracking()
-                .Where(ch => ch.Id == chapterId)
-                .Select(ch => (int?)ch.CourseId)
-                .FirstOrDefaultAsync();
-    }
+        => _academicLookupService.ResolveCourseIdFromChapterAsync(chapterId);
 
     private Task<int?> ResolveCourseIdFromCourseItemAsync(int id, ItemType? expectedType = null, bool alsoCheckLessonId = false)
-    {
-        return id <= 0
-            ? Task.FromResult<int?>(null)
-            : _context.CourseItems.AsNoTracking()
-                .Where(ci => (!expectedType.HasValue || ci.Type == expectedType.Value)
-                             && (ci.Id == id || (alsoCheckLessonId && ci.Lesson != null && ci.Lesson.Id == id)))
-                .Select(ci => (int?)ci.Chapter.CourseId)
-                .FirstOrDefaultAsync();
-    }
+        => _academicLookupService.ResolveCourseIdFromCourseItemAsync(id, expectedType, alsoCheckLessonId);
 
     private Task<int?> ResolveCourseIdFromQuizAsync(int quizOrItemId, bool allowCourseItemId = false)
-    {
-        return quizOrItemId <= 0
-            ? Task.FromResult<int?>(null)
-            : _context.Quizzes.AsNoTracking()
-                .Where(q => q.Id == quizOrItemId || (allowCourseItemId && q.CourseItemId == quizOrItemId))
-                .Select(q => (int?)q.CourseItem.Chapter.CourseId)
-                .FirstOrDefaultAsync();
-    }
+        => _academicLookupService.ResolveCourseIdFromQuizAsync(quizOrItemId, allowCourseItemId);
 
     private Task<int?> ResolveCourseIdFromQuestionAsync(int questionId)
-    {
-        return questionId <= 0
-            ? Task.FromResult<int?>(null)
-            : _context.Questions.AsNoTracking()
-                .Where(q => q.Id == questionId)
-                .Select(q => (int?)q.Quiz.CourseItem.Chapter.CourseId)
-                .FirstOrDefaultAsync();
-    }
+        => _academicLookupService.ResolveCourseIdFromQuestionAsync(questionId);
 
     [Authorize(Roles = "Admin")]
     [HttpGet]
-    public async Task<IActionResult> Course()
+    public async Task<IActionResult> Course(
+        int page = 1,
+        int pageSize = 20,
+        string? status = null,
+        string? search = null,
+        int? categoryId = null)
     {
         ViewData["Title"] = "Course Management";
         ViewData["ActivePage"] = "Courses";
 
-        var viewModel = await BuildCourseManagementViewModelAsync();
+        var viewModel = await BuildCourseManagementViewModelAsync(
+            status: status,
+            search: search,
+            categoryId: categoryId,
+            page: page,
+            pageSize: pageSize);
         return View(viewModel);
     }
 
@@ -183,64 +183,12 @@ public class AcademicController : Controller
             ModelState.AddModelError(nameof(createModel.Code), "A course with this course code already exists.");
         }
 
-        // Validate Teacher exists
-        if (string.IsNullOrWhiteSpace(createModel.TeacherId))
-        {
-            ModelState.AddModelError("CreateModel.TeacherId", "Please select a teacher.");
-            ModelState.AddModelError(nameof(createModel.TeacherId), "Please select a teacher.");
-        }
-        else
-        {
-            var teacherExists = await _context.Users.AnyAsync(u => u.Id == createModel.TeacherId);
-            if (!teacherExists)
-            {
-                ModelState.AddModelError("CreateModel.TeacherId", "The selected teacher does not exist.");
-                ModelState.AddModelError(nameof(createModel.TeacherId), "The selected teacher does not exist.");
-            }
-        }
-
-        // Validate Major exists
-        if (createModel.MajorId <= 0)
-        {
-            ModelState.AddModelError("CreateModel.MajorId", "Please select a major.");
-            ModelState.AddModelError(nameof(createModel.MajorId), "Please select a major.");
-        }
-        else
-        {
-            var majorExists = await _context.Majors.AnyAsync(m => m.Id == createModel.MajorId);
-            if (!majorExists)
-            {
-                ModelState.AddModelError("CreateModel.MajorId", "The selected major does not exist.");
-                ModelState.AddModelError(nameof(createModel.MajorId), "The selected major does not exist.");
-            }
-        }
-
-        // Validate Semester exists
-        if (createModel.SemesterId <= 0)
-        {
-            ModelState.AddModelError("CreateModel.SemesterId", "Please select a semester.");
-            ModelState.AddModelError(nameof(createModel.SemesterId), "Please select a semester.");
-        }
-        else
-        {
-            var semesterExists = await _context.Semesters.AnyAsync(s => s.Id == createModel.SemesterId);
-            if (!semesterExists)
-            {
-                ModelState.AddModelError("CreateModel.SemesterId", "The selected semester does not exist.");
-                ModelState.AddModelError(nameof(createModel.SemesterId), "The selected semester does not exist.");
-            }
-        }
-
-        // Validate Category exists if provided
-        if (createModel.CategoryId.HasValue && createModel.CategoryId.Value > 0)
-        {
-            var categoryExists = await _context.Categories.AnyAsync(c => c.Id == createModel.CategoryId.Value);
-            if (!categoryExists)
-            {
-                ModelState.AddModelError("CreateModel.CategoryId", "The selected category does not exist.");
-                ModelState.AddModelError(nameof(createModel.CategoryId), "The selected category does not exist.");
-            }
-        }
+        await ValidateCourseReferenceOptionsAsync(
+            prefix: "CreateModel",
+            teacherId: createModel.TeacherId,
+            majorId: createModel.MajorId,
+            semesterId: createModel.SemesterId,
+            categoryId: createModel.CategoryId);
 
         // Validate Thumbnail URL/path if provided
         if (!string.IsNullOrWhiteSpace(createModel.Thumbnail) && !_htmlSanitizer.IsSafeResourceUrl(createModel.Thumbnail))
@@ -429,10 +377,10 @@ public class AcademicController : Controller
         }
         else
         {
-            var existingCourse = await _context.Courses.AsNoTracking().FirstOrDefaultAsync(c => c.Id == editModel.Id);
-            if (existingCourse != null)
+            var existingTeacherId = await _academicLookupService.GetCourseTeacherIdAsync(editModel.Id);
+            if (existingTeacherId != null)
             {
-                if (!await CanManageCourseAsync(existingCourse.Id))
+                if (!await CanManageCourseAsync(editModel.Id))
                 {
                     return ForbiddenResult();
                 }
@@ -440,7 +388,7 @@ public class AcademicController : Controller
                 // Teachers cannot reassign course ownership to another instructor
                 if (!User.IsInRole("Admin"))
                 {
-                    editModel.TeacherId = existingCourse.TeacherId;
+                    editModel.TeacherId = existingTeacherId;
                 }
             }
         }
@@ -465,64 +413,12 @@ public class AcademicController : Controller
             ModelState.AddModelError(nameof(editModel.Code), "A course with this course code already exists.");
         }
 
-        // Validate Teacher exists
-        if (string.IsNullOrWhiteSpace(editModel.TeacherId))
-        {
-            ModelState.AddModelError("EditModel.TeacherId", "Please select a teacher.");
-            ModelState.AddModelError(nameof(editModel.TeacherId), "Please select a teacher.");
-        }
-        else
-        {
-            var teacherExists = await _context.Users.AnyAsync(u => u.Id == editModel.TeacherId);
-            if (!teacherExists)
-            {
-                ModelState.AddModelError("EditModel.TeacherId", "The selected teacher does not exist.");
-                ModelState.AddModelError(nameof(editModel.TeacherId), "The selected teacher does not exist.");
-            }
-        }
-
-        // Validate Major exists
-        if (editModel.MajorId <= 0)
-        {
-            ModelState.AddModelError("EditModel.MajorId", "Please select a major.");
-            ModelState.AddModelError(nameof(editModel.MajorId), "Please select a major.");
-        }
-        else
-        {
-            var majorExists = await _context.Majors.AnyAsync(m => m.Id == editModel.MajorId);
-            if (!majorExists)
-            {
-                ModelState.AddModelError("EditModel.MajorId", "The selected major does not exist.");
-                ModelState.AddModelError(nameof(editModel.MajorId), "The selected major does not exist.");
-            }
-        }
-
-        // Validate Semester exists
-        if (editModel.SemesterId <= 0)
-        {
-            ModelState.AddModelError("EditModel.SemesterId", "Please select a semester.");
-            ModelState.AddModelError(nameof(editModel.SemesterId), "Please select a semester.");
-        }
-        else
-        {
-            var semesterExists = await _context.Semesters.AnyAsync(s => s.Id == editModel.SemesterId);
-            if (!semesterExists)
-            {
-                ModelState.AddModelError("EditModel.SemesterId", "The selected semester does not exist.");
-                ModelState.AddModelError(nameof(editModel.SemesterId), "The selected semester does not exist.");
-            }
-        }
-
-        // Validate Category exists if provided
-        if (editModel.CategoryId.HasValue && editModel.CategoryId.Value > 0)
-        {
-            var categoryExists = await _context.Categories.AnyAsync(c => c.Id == editModel.CategoryId.Value);
-            if (!categoryExists)
-            {
-                ModelState.AddModelError("EditModel.CategoryId", "The selected category does not exist.");
-                ModelState.AddModelError(nameof(editModel.CategoryId), "The selected category does not exist.");
-            }
-        }
+        await ValidateCourseReferenceOptionsAsync(
+            prefix: "EditModel",
+            teacherId: editModel.TeacherId,
+            majorId: editModel.MajorId,
+            semesterId: editModel.SemesterId,
+            categoryId: editModel.CategoryId);
 
         // Validate Thumbnail URL/path if provided
         if (!string.IsNullOrWhiteSpace(editModel.Thumbnail) && !_htmlSanitizer.IsSafeResourceUrl(editModel.Thumbnail))
@@ -754,7 +650,7 @@ public class AcademicController : Controller
         ViewData["Title"] = $"{viewModel.CourseTitle} - Curriculum";
         ViewData["ActivePage"] = "Courses";
 
-        return View(viewModel);
+        return View("Curriculum", viewModel);
     }
 
     [HttpGet]
@@ -1339,17 +1235,13 @@ public class AcademicController : Controller
             return BadRequest(new { success = false, message = "Invalid course item ID." });
         }
 
-        var item = await _context.CourseItems
-            .Include(ci => ci.Chapter)
-            .AsNoTracking()
-            .FirstOrDefaultAsync(ci => ci.Id == courseItemId);
-
-        if (item == null || item.Chapter == null)
+        var resolvedCourseId = await _academicLookupService.ResolveCourseIdFromCourseItemAsync(courseItemId);
+        if (!resolvedCourseId.HasValue)
         {
             return NotFound(new { success = false, message = "Course item not found." });
         }
 
-        if (!await CanManageCourseAsync(item.Chapter.CourseId))
+        if (!await CanManageCourseAsync(resolvedCourseId.Value))
         {
             return ForbiddenResult(forceJson: true);
         }
@@ -1999,10 +1891,10 @@ public class AcademicController : Controller
         if (model == null)
         {
             // Check if id is CourseItemId
-            var quiz = await _context.Quizzes.AsNoTracking().FirstOrDefaultAsync(q => q.CourseItemId == id);
-            if (quiz != null)
+            var resolvedQuizId = await _academicLookupService.GetQuizIdByCourseItemIdAsync(id);
+            if (resolvedQuizId.HasValue)
             {
-                model = await _curriculumService.GetQuizQuestionsAsync(quiz.Id);
+                model = await _curriculumService.GetQuizQuestionsAsync(resolvedQuizId.Value);
             }
         }
 
@@ -2036,10 +1928,23 @@ public class AcademicController : Controller
         return Json(new { success = true, question });
     }
 
+    private void ClearOptionErrorsForEssay(QuestionViewModel model)
+    {
+        if (model?.Type != QuestionType.Essay) return;
+
+        foreach (var key in ModelState.Keys.Where(k => k.StartsWith("Options", StringComparison.OrdinalIgnoreCase)).ToList())
+        {
+            ModelState.Remove(key);
+        }
+        model.Options?.Clear();
+    }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> AddQuestion(QuestionViewModel model)
     {
+        ClearOptionErrorsForEssay(model);
+
         if (!ModelState.IsValid)
         {
             var errors = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).ToList();
@@ -2069,6 +1974,8 @@ public class AcademicController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> EditQuestion(QuestionViewModel model)
     {
+        ClearOptionErrorsForEssay(model);
+
         if (!ModelState.IsValid)
         {
             var errors = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).ToList();
@@ -2130,135 +2037,92 @@ public class AcademicController : Controller
 
     private async Task<CourseManagementViewModel> BuildCourseManagementViewModelAsync(
         CourseCreateViewModel? existingCreateModel = null,
-        CourseEditViewModel? existingEditModel = null)
+        CourseEditViewModel? existingEditModel = null,
+        string? status = null,
+        string? search = null,
+        int? categoryId = null,
+        int page = 1,
+        int pageSize = 20)
     {
-        var courses = (await _courseService.GetAllCoursesAsync()).ToList();
+        var (paged, summary) = await _courseService.GetCoursesPagedAsync(status, search, categoryId, page, pageSize);
         var createModel = existingCreateModel ?? new CourseCreateViewModel();
         await PopulateDropdownsAsync(createModel);
 
         var editModel = existingEditModel ?? new CourseEditViewModel();
-        await PopulateEditDropdownsAsync(editModel);
+        await PopulateDropdownsAsync(editModel);
 
         return new CourseManagementViewModel
         {
-            Courses = courses,
+            Courses = paged.Items,
             CreateModel = createModel,
-            EditModel = editModel
+            EditModel = editModel,
+            TotalCoursesCount = summary.TotalCourses,
+            PublishedCoursesCount = summary.PublishedCourses,
+            DraftCoursesCount = summary.DraftCourses,
+            ArchivedCoursesCount = summary.ArchivedCourses,
+            TotalModulesCount = summary.TotalModules,
+            TotalLessonsCount = summary.TotalItems,
+            Page = paged.Page,
+            PageSize = paged.PageSize,
+            TotalFilteredCount = paged.TotalCount,
+            CurrentStatus = string.IsNullOrWhiteSpace(status) ? "all" : status.Trim().ToLowerInvariant(),
+            CurrentSearch = search?.Trim() ?? string.Empty,
+            CurrentCategoryId = categoryId
         };
     }
 
-    // Lookup & Dropdown population helper for Create
-    private async Task PopulateDropdownsAsync(CourseCreateViewModel model)
+    // Lookup & Dropdown population helpers shared by Create and Edit
+    private Task PopulateDropdownsAsync(ICourseDropdownOptions model)
+        => _academicLookupService.PopulateCourseDropdownsAsync(model, _userManager);
+
+    private async Task ValidateCourseReferenceOptionsAsync(
+        string prefix,
+        string? teacherId,
+        int majorId,
+        int semesterId,
+        int? categoryId)
     {
-        model.MajorOptions = await _context.Majors
-            .OrderBy(m => m.Name)
-            .Select(m => new SelectListItem
-            {
-                Value = m.Id.ToString(),
-                Text = $"{m.Name} ({m.Code})"
-            })
-            .ToListAsync();
+        var (teacherExists, majorExists, semesterExists, categoryExists) =
+            await _academicLookupService.ValidateCourseReferencesAsync(teacherId, majorId, semesterId, categoryId);
 
-        model.SemesterOptions = await _context.Semesters
-            .OrderByDescending(s => s.StartDate)
-            .Select(s => new SelectListItem
-            {
-                Value = s.Id.ToString(),
-                Text = $"{s.Name} ({s.Code})" + (s.IsCurrent ? " [Current]" : "")
-            })
-            .ToListAsync();
-
-        var teachers = await _userManager.GetUsersInRoleAsync("Teacher");
-        if (teachers.Any())
+        if (string.IsNullOrWhiteSpace(teacherId))
         {
-            model.TeacherOptions = teachers
-                .Where(u => u.IsActive)
-                .OrderBy(u => u.FullName)
-                .Select(u => new SelectListItem
-                {
-                    Value = u.Id,
-                    Text = $"{u.FullName} ({(string.IsNullOrEmpty(u.UniversityId) ? u.Email : u.UniversityId)})"
-                })
-                .ToList();
+            ModelState.AddModelError($"{prefix}.TeacherId", "Please select a teacher.");
+            ModelState.AddModelError("TeacherId", "Please select a teacher.");
         }
-        else
+        else if (!teacherExists)
         {
-            model.TeacherOptions = await _context.Users
-                .Where(u => u.IsActive)
-                .OrderBy(u => u.FullName)
-                .Select(u => new SelectListItem
-                {
-                    Value = u.Id,
-                    Text = $"{u.FullName} ({(string.IsNullOrEmpty(u.UniversityId) ? u.Email : u.UniversityId)})"
-                })
-                .ToListAsync();
+            ModelState.AddModelError($"{prefix}.TeacherId", "The selected teacher does not exist.");
+            ModelState.AddModelError("TeacherId", "The selected teacher does not exist.");
         }
 
-        model.CategoryOptions = await _context.Categories
-            .OrderBy(c => c.Name)
-            .Select(c => new SelectListItem
-            {
-                Value = c.Id.ToString(),
-                Text = c.Name
-            })
-            .ToListAsync();
-    }
-
-    // Lookup & Dropdown population helper for Edit
-    private async Task PopulateEditDropdownsAsync(CourseEditViewModel model)
-    {
-        model.MajorOptions = await _context.Majors
-            .OrderBy(m => m.Name)
-            .Select(m => new SelectListItem
-            {
-                Value = m.Id.ToString(),
-                Text = $"{m.Name} ({m.Code})"
-            })
-            .ToListAsync();
-
-        model.SemesterOptions = await _context.Semesters
-            .OrderByDescending(s => s.StartDate)
-            .Select(s => new SelectListItem
-            {
-                Value = s.Id.ToString(),
-                Text = $"{s.Name} ({s.Code})" + (s.IsCurrent ? " [Current]" : "")
-            })
-            .ToListAsync();
-
-        var teachers = await _userManager.GetUsersInRoleAsync("Teacher");
-        if (teachers.Any())
+        if (majorId <= 0)
         {
-            model.TeacherOptions = teachers
-                .Where(u => u.IsActive)
-                .OrderBy(u => u.FullName)
-                .Select(u => new SelectListItem
-                {
-                    Value = u.Id,
-                    Text = $"{u.FullName} ({(string.IsNullOrEmpty(u.UniversityId) ? u.Email : u.UniversityId)})"
-                })
-                .ToList();
+            ModelState.AddModelError($"{prefix}.MajorId", "Please select a major.");
+            ModelState.AddModelError("MajorId", "Please select a major.");
         }
-        else
+        else if (!majorExists)
         {
-            model.TeacherOptions = await _context.Users
-                .Where(u => u.IsActive)
-                .OrderBy(u => u.FullName)
-                .Select(u => new SelectListItem
-                {
-                    Value = u.Id,
-                    Text = $"{u.FullName} ({(string.IsNullOrEmpty(u.UniversityId) ? u.Email : u.UniversityId)})"
-                })
-                .ToListAsync();
+            ModelState.AddModelError($"{prefix}.MajorId", "The selected major does not exist.");
+            ModelState.AddModelError("MajorId", "The selected major does not exist.");
         }
 
-        model.CategoryOptions = await _context.Categories
-            .OrderBy(c => c.Name)
-            .Select(c => new SelectListItem
-            {
-                Value = c.Id.ToString(),
-                Text = c.Name
-            })
-            .ToListAsync();
+        if (semesterId <= 0)
+        {
+            ModelState.AddModelError($"{prefix}.SemesterId", "Please select a semester.");
+            ModelState.AddModelError("SemesterId", "Please select a semester.");
+        }
+        else if (!semesterExists)
+        {
+            ModelState.AddModelError($"{prefix}.SemesterId", "The selected semester does not exist.");
+            ModelState.AddModelError("SemesterId", "The selected semester does not exist.");
+        }
+
+        if (categoryId.HasValue && categoryId.Value > 0 && !categoryExists)
+        {
+            ModelState.AddModelError($"{prefix}.CategoryId", "The selected category does not exist.");
+            ModelState.AddModelError("CategoryId", "The selected category does not exist.");
+        }
     }
 
     // =========================================================================
@@ -2274,52 +2138,22 @@ public class AcademicController : Controller
             return BadRequest(new { success = false, message = "Invalid course ID." });
         }
 
-        var course = await _context.Courses
-            .Include(c => c.Teacher)
-            .Include(c => c.CourseAssistants)
-                .ThenInclude(ca => ca.Assistant)
-            .AsNoTracking()
-            .FirstOrDefaultAsync(c => c.Id == id);
-
-        if (course == null)
+        var payload = await _academicLookupService.GetCourseAssistantsAsync(id, _userManager);
+        if (payload == null)
         {
             return NotFound(new { success = false, message = "Course not found." });
         }
 
-        var assistants = course.CourseAssistants.Select(ca => new
-        {
-            id = ca.Id,
-            assistantId = ca.AssistantId,
-            name = ca.Assistant.FullName,
-            email = ca.Assistant.Email ?? "",
-            universityId = ca.Assistant.UniversityId ?? "N/A",
-            canGrade = ca.CanGrade,
-            assignedAt = ca.AssignedAt.ToString("MMM dd, yyyy")
-        }).ToList();
-
-        var assignedAssistantIds = course.CourseAssistants.Select(ca => ca.AssistantId).ToHashSet();
-        var allAssistants = await _userManager.GetUsersInRoleAsync("Assistance");
-        var availableCandidates = allAssistants
-            .Where(u => u.IsActive && !assignedAssistantIds.Contains(u.Id))
-            .OrderBy(u => u.FullName)
-            .Select(u => new
-            {
-                id = u.Id,
-                name = u.FullName,
-                email = u.Email ?? "",
-                universityId = u.UniversityId ?? ""
-            }).ToList();
-
         return Json(new
         {
             success = true,
-            courseId = course.Id,
-            courseCode = course.Code,
-            courseTitle = course.Title,
-            teacherName = course.Teacher?.FullName ?? "Unassigned",
-            teacherEmail = course.Teacher?.Email ?? "",
-            assistants,
-            availableCandidates
+            courseId = payload.CourseId,
+            courseCode = payload.CourseCode,
+            courseTitle = payload.CourseTitle,
+            teacherName = payload.TeacherName,
+            teacherEmail = payload.TeacherEmail,
+            assistants = payload.Assistants,
+            availableCandidates = payload.AvailableCandidates
         });
     }
 
@@ -2333,45 +2167,15 @@ public class AcademicController : Controller
             return BadRequest(new { success = false, message = "Invalid course or assistant ID." });
         }
 
-        var courseExists = await _context.Courses.AnyAsync(c => c.Id == courseId);
-        if (!courseExists)
+        var result = await _academicLookupService.AssignCourseAssistantAsync(courseId, assistantId, _userManager);
+        if (!result.Success)
         {
-            return NotFound(new { success = false, message = "Course not found." });
+            return result.NotFound
+                ? NotFound(new { success = false, message = result.Message })
+                : BadRequest(new { success = false, message = result.Message });
         }
 
-        var assistantUser = await _userManager.FindByIdAsync(assistantId);
-        if (assistantUser == null || !assistantUser.IsActive)
-        {
-            return NotFound(new { success = false, message = "Teaching Assistant account not found or inactive." });
-        }
-
-        var isAssistantRole = await _userManager.IsInRoleAsync(assistantUser, "Assistance");
-        if (!isAssistantRole)
-        {
-            return BadRequest(new { success = false, message = "The selected user does not hold the Assistance role." });
-        }
-
-        var alreadyAssigned = await _context.CourseAssistants
-            .AnyAsync(ca => ca.CourseId == courseId && ca.AssistantId == assistantId);
-        if (alreadyAssigned)
-        {
-            return BadRequest(new { success = false, message = "This Teaching Assistant is already assigned to this course." });
-        }
-
-        var assignment = new CourseAssistant
-        {
-            CourseId = courseId,
-            AssistantId = assistantId,
-            CanGrade = false, // Owner-approved rule: newly assigned Assistants default to CanGrade = false
-            AssignedAt = DateTime.UtcNow
-        };
-
-        _context.CourseAssistants.Add(assignment);
-        await _context.SaveChangesAsync();
-
-        _logger.LogInformation("Admin assigned Assistant {AssistantId} to Course {CourseId} (CanGrade=false)", assistantId, courseId);
-
-        return Json(new { success = true, message = "Teaching Assistant assigned successfully." });
+        return Json(new { success = true, message = result.Message });
     }
 
     [Authorize(Roles = "Admin")]
@@ -2384,20 +2188,13 @@ public class AcademicController : Controller
             return BadRequest(new { success = false, message = "Invalid course or assistant ID." });
         }
 
-        var assignment = await _context.CourseAssistants
-            .FirstOrDefaultAsync(ca => ca.CourseId == courseId && ca.AssistantId == assistantId);
-
-        if (assignment == null)
+        var result = await _academicLookupService.UnassignCourseAssistantAsync(courseId, assistantId);
+        if (!result.Success)
         {
-            return NotFound(new { success = false, message = "Teaching Assistant assignment not found." });
+            return NotFound(new { success = false, message = result.Message });
         }
 
-        _context.CourseAssistants.Remove(assignment);
-        await _context.SaveChangesAsync();
-
-        _logger.LogInformation("Admin unassigned Assistant {AssistantId} from Course {CourseId}", assistantId, courseId);
-
-        return Json(new { success = true, message = "Teaching Assistant unassigned successfully." });
+        return Json(new { success = true, message = result.Message });
     }
 
     [Authorize(Roles = "Admin")]
@@ -2410,25 +2207,30 @@ public class AcademicController : Controller
             return BadRequest(new { success = false, message = "Invalid course or assistant ID." });
         }
 
-        var assignment = await _context.CourseAssistants
-            .FirstOrDefaultAsync(ca => ca.CourseId == courseId && ca.AssistantId == assistantId);
-
-        if (assignment == null)
+        var result = await _academicLookupService.ToggleAssistantCanGradeAsync(courseId, assistantId, canGrade);
+        if (!result.Success)
         {
-            return NotFound(new { success = false, message = "Teaching Assistant assignment not found." });
+            return NotFound(new { success = false, message = result.Message });
         }
 
-        assignment.CanGrade = canGrade;
-        await _context.SaveChangesAsync();
-
-        _logger.LogInformation("Admin toggled CanGrade={CanGrade} for Assistant {AssistantId} in Course {CourseId}", canGrade, assistantId, courseId);
-
-        return Json(new { success = true, canGrade = assignment.CanGrade, message = $"Grading authority {(canGrade ? "granted" : "revoked")}." });
+        return Json(new { success = true, canGrade = result.CanGrade, message = result.Message });
     }
 
     // =========================================================================
     // TASK-P2-01 — ACADEMIC LOOKUP CRUD (CATEGORIES, MAJORS, SEMESTERS)
     // =========================================================================
+
+    private void ApplyLookupResultTempData(AcademicLookupOperationResult result)
+    {
+        if (result.Success)
+        {
+            TempData["SuccessMessage"] = result.Message;
+        }
+        else
+        {
+            TempData["ErrorMessage"] = result.Message;
+        }
+    }
 
     [Authorize(Roles = "Admin")]
     [HttpGet]
@@ -2437,12 +2239,7 @@ public class AcademicController : Controller
         ViewData["Title"] = "Academic Categories";
         ViewData["ActivePage"] = "Academic";
 
-        var categories = await _context.Categories
-            .AsNoTracking()
-            .Include(c => c.Majors)
-            .OrderBy(c => c.Name)
-            .ToListAsync();
-
+        var categories = await _academicLookupService.GetCategoriesWithMajorsAsync();
         return View(categories);
     }
 
@@ -2451,23 +2248,7 @@ public class AcademicController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateCategory(string name)
     {
-        var trimmed = name?.Trim() ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(trimmed) || trimmed.Length > 100)
-        {
-            TempData["ErrorMessage"] = "Category name is required and must be 100 characters or fewer.";
-            return RedirectToAction(nameof(Category));
-        }
-
-        var normalized = trimmed.ToUpperInvariant();
-        if (await _context.Categories.AnyAsync(c => c.Name.ToUpper() == normalized))
-        {
-            TempData["ErrorMessage"] = $"Category '{trimmed}' already exists.";
-            return RedirectToAction(nameof(Category));
-        }
-
-        _context.Categories.Add(new Category { Name = trimmed });
-        await _context.SaveChangesAsync();
-        TempData["SuccessMessage"] = $"Category '{trimmed}' created successfully.";
+        ApplyLookupResultTempData(await _academicLookupService.CreateCategoryAsync(name));
         return RedirectToAction(nameof(Category));
     }
 
@@ -2476,30 +2257,7 @@ public class AcademicController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> EditCategory(int id, string name)
     {
-        var category = await _context.Categories.FindAsync(id);
-        if (category == null)
-        {
-            TempData["ErrorMessage"] = "Category not found.";
-            return RedirectToAction(nameof(Category));
-        }
-
-        var trimmed = name?.Trim() ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(trimmed) || trimmed.Length > 100)
-        {
-            TempData["ErrorMessage"] = "Category name is required and must be 100 characters or fewer.";
-            return RedirectToAction(nameof(Category));
-        }
-
-        var normalized = trimmed.ToUpperInvariant();
-        if (await _context.Categories.AnyAsync(c => c.Id != id && c.Name.ToUpper() == normalized))
-        {
-            TempData["ErrorMessage"] = $"Another category named '{trimmed}' already exists.";
-            return RedirectToAction(nameof(Category));
-        }
-
-        category.Name = trimmed;
-        await _context.SaveChangesAsync();
-        TempData["SuccessMessage"] = $"Category '{trimmed}' updated successfully.";
+        ApplyLookupResultTempData(await _academicLookupService.EditCategoryAsync(id, name));
         return RedirectToAction(nameof(Category));
     }
 
@@ -2508,24 +2266,7 @@ public class AcademicController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteCategory(int id)
     {
-        var category = await _context.Categories
-            .Include(c => c.Majors)
-            .FirstOrDefaultAsync(c => c.Id == id);
-        if (category == null)
-        {
-            TempData["ErrorMessage"] = "Category not found.";
-            return RedirectToAction(nameof(Category));
-        }
-
-        if (category.Majors.Any())
-        {
-            TempData["ErrorMessage"] = $"Cannot delete category '{category.Name}' because {category.Majors.Count} major(s) reference it.";
-            return RedirectToAction(nameof(Category));
-        }
-
-        _context.Categories.Remove(category);
-        await _context.SaveChangesAsync();
-        TempData["SuccessMessage"] = $"Category '{category.Name}' deleted.";
+        ApplyLookupResultTempData(await _academicLookupService.DeleteCategoryAsync(id));
         return RedirectToAction(nameof(Category));
     }
 
@@ -2536,18 +2277,8 @@ public class AcademicController : Controller
         ViewData["Title"] = "Academic Majors";
         ViewData["ActivePage"] = "Academic";
 
-        var majors = await _context.Majors
-            .AsNoTracking()
-            .Include(m => m.Category)
-            .Include(m => m.Courses)
-            .OrderBy(m => m.Code)
-            .ToListAsync();
-
-        ViewBag.Categories = await _context.Categories
-            .AsNoTracking()
-            .OrderBy(c => c.Name)
-            .ToListAsync();
-
+        var (majors, categories) = await _academicLookupService.GetMajorsWithCategoriesAsync();
+        ViewBag.Categories = categories;
         return View(majors);
     }
 
@@ -2556,30 +2287,7 @@ public class AcademicController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateMajor(string name, string code, int categoryId)
     {
-        var trimmedName = name?.Trim() ?? string.Empty;
-        var normalizedCode = (code?.Trim() ?? string.Empty).ToUpperInvariant();
-        if (string.IsNullOrWhiteSpace(trimmedName) || trimmedName.Length > 100 ||
-            string.IsNullOrWhiteSpace(normalizedCode) || normalizedCode.Length > 20 || categoryId <= 0)
-        {
-            TempData["ErrorMessage"] = "Valid major name, code (max 20 chars), and category are required.";
-            return RedirectToAction(nameof(Major));
-        }
-
-        if (!await _context.Categories.AnyAsync(c => c.Id == categoryId))
-        {
-            TempData["ErrorMessage"] = "Selected category does not exist.";
-            return RedirectToAction(nameof(Major));
-        }
-
-        if (await _context.Majors.AnyAsync(m => m.Code.ToUpper() == normalizedCode))
-        {
-            TempData["ErrorMessage"] = $"Major code '{normalizedCode}' already exists.";
-            return RedirectToAction(nameof(Major));
-        }
-
-        _context.Majors.Add(new Major { Name = trimmedName, Code = normalizedCode, CategoryId = categoryId });
-        await _context.SaveChangesAsync();
-        TempData["SuccessMessage"] = $"Major '{normalizedCode} - {trimmedName}' created successfully.";
+        ApplyLookupResultTempData(await _academicLookupService.CreateMajorAsync(name, code, categoryId));
         return RedirectToAction(nameof(Major));
     }
 
@@ -2588,39 +2296,7 @@ public class AcademicController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> EditMajor(int id, string name, string code, int categoryId)
     {
-        var major = await _context.Majors.FindAsync(id);
-        if (major == null)
-        {
-            TempData["ErrorMessage"] = "Major not found.";
-            return RedirectToAction(nameof(Major));
-        }
-
-        var trimmedName = name?.Trim() ?? string.Empty;
-        var normalizedCode = (code?.Trim() ?? string.Empty).ToUpperInvariant();
-        if (string.IsNullOrWhiteSpace(trimmedName) || trimmedName.Length > 100 ||
-            string.IsNullOrWhiteSpace(normalizedCode) || normalizedCode.Length > 20 || categoryId <= 0)
-        {
-            TempData["ErrorMessage"] = "Valid major name, code (max 20 chars), and category are required.";
-            return RedirectToAction(nameof(Major));
-        }
-
-        if (!await _context.Categories.AnyAsync(c => c.Id == categoryId))
-        {
-            TempData["ErrorMessage"] = "Selected category does not exist.";
-            return RedirectToAction(nameof(Major));
-        }
-
-        if (await _context.Majors.AnyAsync(m => m.Id != id && m.Code.ToUpper() == normalizedCode))
-        {
-            TempData["ErrorMessage"] = $"Another major with code '{normalizedCode}' already exists.";
-            return RedirectToAction(nameof(Major));
-        }
-
-        major.Name = trimmedName;
-        major.Code = normalizedCode;
-        major.CategoryId = categoryId;
-        await _context.SaveChangesAsync();
-        TempData["SuccessMessage"] = $"Major '{normalizedCode} - {trimmedName}' updated successfully.";
+        ApplyLookupResultTempData(await _academicLookupService.EditMajorAsync(id, name, code, categoryId));
         return RedirectToAction(nameof(Major));
     }
 
@@ -2629,24 +2305,7 @@ public class AcademicController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteMajor(int id)
     {
-        var major = await _context.Majors
-            .Include(m => m.Courses)
-            .FirstOrDefaultAsync(m => m.Id == id);
-        if (major == null)
-        {
-            TempData["ErrorMessage"] = "Major not found.";
-            return RedirectToAction(nameof(Major));
-        }
-
-        if (major.Courses.Any())
-        {
-            TempData["ErrorMessage"] = $"Cannot delete major '{major.Code}' because {major.Courses.Count} course(s) reference it.";
-            return RedirectToAction(nameof(Major));
-        }
-
-        _context.Majors.Remove(major);
-        await _context.SaveChangesAsync();
-        TempData["SuccessMessage"] = $"Major '{major.Code}' deleted.";
+        ApplyLookupResultTempData(await _academicLookupService.DeleteMajorAsync(id));
         return RedirectToAction(nameof(Major));
     }
 
@@ -2657,12 +2316,7 @@ public class AcademicController : Controller
         ViewData["Title"] = "Academic Semesters";
         ViewData["ActivePage"] = "Academic";
 
-        var semesters = await _context.Semesters
-            .AsNoTracking()
-            .Include(s => s.Courses)
-            .OrderByDescending(s => s.StartDate)
-            .ToListAsync();
-
+        var semesters = await _academicLookupService.GetSemestersWithCoursesAsync();
         return View(semesters);
     }
 
@@ -2671,46 +2325,7 @@ public class AcademicController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateSemester(string name, string code, DateTime startDate, DateTime endDate, bool isCurrent = false)
     {
-        var trimmedName = name?.Trim() ?? string.Empty;
-        var normalizedCode = (code?.Trim() ?? string.Empty).ToUpperInvariant();
-        if (string.IsNullOrWhiteSpace(trimmedName) || trimmedName.Length > 50 ||
-            string.IsNullOrWhiteSpace(normalizedCode) || normalizedCode.Length > 20)
-        {
-            TempData["ErrorMessage"] = "Valid semester name (max 50 chars) and code (max 20 chars) are required.";
-            return RedirectToAction(nameof(Semester));
-        }
-
-        if (endDate <= startDate)
-        {
-            TempData["ErrorMessage"] = "End date must be after start date.";
-            return RedirectToAction(nameof(Semester));
-        }
-
-        if (await _context.Semesters.AnyAsync(s => s.Code.ToUpper() == normalizedCode))
-        {
-            TempData["ErrorMessage"] = $"Semester code '{normalizedCode}' already exists.";
-            return RedirectToAction(nameof(Semester));
-        }
-
-        using var tx = await _context.Database.BeginTransactionAsync();
-        if (isCurrent)
-        {
-            var currentSemesters = await _context.Semesters.Where(s => s.IsCurrent).ToListAsync();
-            foreach (var s in currentSemesters) s.IsCurrent = false;
-        }
-
-        _context.Semesters.Add(new Semester
-        {
-            Name = trimmedName,
-            Code = normalizedCode,
-            StartDate = startDate,
-            EndDate = endDate,
-            IsCurrent = isCurrent
-        });
-        await _context.SaveChangesAsync();
-        await tx.CommitAsync();
-
-        TempData["SuccessMessage"] = $"Semester '{normalizedCode} - {trimmedName}' created successfully.";
+        ApplyLookupResultTempData(await _academicLookupService.CreateSemesterAsync(name, code, startDate, endDate, isCurrent));
         return RedirectToAction(nameof(Semester));
     }
 
@@ -2719,50 +2334,7 @@ public class AcademicController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> EditSemester(int id, string name, string code, DateTime startDate, DateTime endDate, bool isCurrent = false)
     {
-        var semester = await _context.Semesters.FindAsync(id);
-        if (semester == null)
-        {
-            TempData["ErrorMessage"] = "Semester not found.";
-            return RedirectToAction(nameof(Semester));
-        }
-
-        var trimmedName = name?.Trim() ?? string.Empty;
-        var normalizedCode = (code?.Trim() ?? string.Empty).ToUpperInvariant();
-        if (string.IsNullOrWhiteSpace(trimmedName) || trimmedName.Length > 50 ||
-            string.IsNullOrWhiteSpace(normalizedCode) || normalizedCode.Length > 20)
-        {
-            TempData["ErrorMessage"] = "Valid semester name (max 50 chars) and code (max 20 chars) are required.";
-            return RedirectToAction(nameof(Semester));
-        }
-
-        if (endDate <= startDate)
-        {
-            TempData["ErrorMessage"] = "End date must be after start date.";
-            return RedirectToAction(nameof(Semester));
-        }
-
-        if (await _context.Semesters.AnyAsync(s => s.Id != id && s.Code.ToUpper() == normalizedCode))
-        {
-            TempData["ErrorMessage"] = $"Another semester with code '{normalizedCode}' already exists.";
-            return RedirectToAction(nameof(Semester));
-        }
-
-        using var tx = await _context.Database.BeginTransactionAsync();
-        if (isCurrent)
-        {
-            var others = await _context.Semesters.Where(s => s.Id != id && s.IsCurrent).ToListAsync();
-            foreach (var s in others) s.IsCurrent = false;
-        }
-
-        semester.Name = trimmedName;
-        semester.Code = normalizedCode;
-        semester.StartDate = startDate;
-        semester.EndDate = endDate;
-        semester.IsCurrent = isCurrent;
-        await _context.SaveChangesAsync();
-        await tx.CommitAsync();
-
-        TempData["SuccessMessage"] = $"Semester '{normalizedCode} - {trimmedName}' updated successfully.";
+        ApplyLookupResultTempData(await _academicLookupService.EditSemesterAsync(id, name, code, startDate, endDate, isCurrent));
         return RedirectToAction(nameof(Semester));
     }
 
@@ -2771,20 +2343,7 @@ public class AcademicController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> SetCurrentSemester(int id)
     {
-        var target = await _context.Semesters.FindAsync(id);
-        if (target == null)
-        {
-            TempData["ErrorMessage"] = "Semester not found.";
-            return RedirectToAction(nameof(Semester));
-        }
-
-        using var tx = await _context.Database.BeginTransactionAsync();
-        var all = await _context.Semesters.ToListAsync();
-        foreach (var s in all) s.IsCurrent = (s.Id == id);
-        await _context.SaveChangesAsync();
-        await tx.CommitAsync();
-
-        TempData["SuccessMessage"] = $"'{target.Name}' is now the active current semester.";
+        ApplyLookupResultTempData(await _academicLookupService.SetCurrentSemesterAsync(id));
         return RedirectToAction(nameof(Semester));
     }
 
@@ -2793,24 +2352,7 @@ public class AcademicController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteSemester(int id)
     {
-        var semester = await _context.Semesters
-            .Include(s => s.Courses)
-            .FirstOrDefaultAsync(s => s.Id == id);
-        if (semester == null)
-        {
-            TempData["ErrorMessage"] = "Semester not found.";
-            return RedirectToAction(nameof(Semester));
-        }
-
-        if (semester.Courses.Any())
-        {
-            TempData["ErrorMessage"] = $"Cannot delete semester '{semester.Code}' because {semester.Courses.Count} course(s) reference it.";
-            return RedirectToAction(nameof(Semester));
-        }
-
-        _context.Semesters.Remove(semester);
-        await _context.SaveChangesAsync();
-        TempData["SuccessMessage"] = $"Semester '{semester.Code}' deleted.";
+        ApplyLookupResultTempData(await _academicLookupService.DeleteSemesterAsync(id));
         return RedirectToAction(nameof(Semester));
     }
 }

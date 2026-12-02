@@ -103,6 +103,7 @@ public class AccountController : Controller
 
         if (authResult.Status == CredentialCheckStatus.InvalidCredentials)
         {
+            await _authService.RecordLoginAttemptAsync(authResult.User?.Id, model.LoginId, "WebPassword", false, "InvalidCredentials", "Invalid ID/Email or password", HttpContext);
             ModelState.AddModelError(string.Empty, "Invalid University ID/Email or password.");
             if (isAjax) return Json(new { success = false, message = "Invalid University ID/Email or password." });
             return View(model);
@@ -110,6 +111,7 @@ public class AccountController : Controller
 
         if (authResult.Status == CredentialCheckStatus.LockedOut)
         {
+            await _authService.RecordLoginAttemptAsync(authResult.User?.Id, model.LoginId, "WebPassword", false, "LockedOut", "Account temporarily locked", HttpContext);
             const string lockMsg = "Your account has been temporarily locked due to multiple failed login attempts. Please try again later.";
             _logger.LogWarning("User {UserId} account locked out.", authResult.User?.Id);
             ModelState.AddModelError(string.Empty, lockMsg);
@@ -119,6 +121,7 @@ public class AccountController : Controller
 
         if (authResult.Status == CredentialCheckStatus.InactiveAccount)
         {
+            await _authService.RecordLoginAttemptAsync(authResult.User?.Id, model.LoginId, "WebPassword", false, "InactiveAccount", "Account deactivated", HttpContext);
             ModelState.AddModelError(string.Empty, "Your account has been deactivated. Please contact the administrator.");
             if (isAjax) return Json(new { success = false, message = "Your account has been deactivated." });
             return View(model);
@@ -135,6 +138,7 @@ public class AccountController : Controller
                 if (!await EnsureVerificationCodeDispatchedAsync(user))
                 {
                     ClearPendingVerificationSession();
+                    await _authService.RecordLoginAttemptAsync(user.Id, model.LoginId, "WebPassword", false, "OtpDeliveryFailed", "Telegram OTP dispatch failed", HttpContext);
                     const string failMsg = "Unable to deliver the Telegram verification code. Please try again later.";
                     ModelState.AddModelError(string.Empty, failMsg);
                     if (isAjax) return Json(new { success = false, message = failMsg });
@@ -174,6 +178,7 @@ public class AccountController : Controller
         if (!await EnsureVerificationCodeDispatchedAsync(user))
         {
             ClearPendingVerificationSession();
+            await _authService.RecordLoginAttemptAsync(user.Id, model.LoginId, "WebPassword", false, "OtpDeliveryFailed", "Telegram OTP dispatch failed", HttpContext);
             const string failMsg = "Unable to deliver the Telegram verification code. Please try again later.";
             ModelState.AddModelError(string.Empty, failMsg);
             if (isAjax) return Json(new { success = false, message = failMsg });
@@ -422,9 +427,13 @@ public class AccountController : Controller
         // Verify server-side pending verification request via shared auth service
         var verifyResult = await _authService.VerifyWebTwoFactorAsync(user.Id, model.Code ?? string.Empty);
 
+        var webMethod = string.IsNullOrWhiteSpace(pendingSession.AuthMethod) ? "WebPassword2FA" : pendingSession.AuthMethod;
+        var userIdentifier = user.UniversityId ?? user.Email ?? user.UserName ?? user.Id;
+
         if (verifyResult.Status == TwoFactorVerifyStatus.LockedOut)
         {
             ClearPendingVerificationSession();
+            await _authService.RecordLoginAttemptAsync(user.Id, userIdentifier, webMethod, false, "LockedOut", "Account temporarily locked during 2FA", HttpContext);
             TempData["ErrorMessage"] = "Your account has been temporarily locked due to multiple failed login attempts. Please try again later.";
             return RedirectToAction(nameof(Login));
         }
@@ -432,6 +441,7 @@ public class AccountController : Controller
         if (verifyResult.Status == TwoFactorVerifyStatus.UserUnavailable)
         {
             ClearPendingVerificationSession();
+            await _authService.RecordLoginAttemptAsync(user.Id, userIdentifier, webMethod, false, "UserUnavailable", "Account deactivated or unavailable", HttpContext);
             TempData["ErrorMessage"] = "Your account has been deactivated or is unavailable. Please contact the administrator.";
             return RedirectToAction(nameof(Login));
         }
@@ -439,30 +449,35 @@ public class AccountController : Controller
         if (verifyResult.Status == TwoFactorVerifyStatus.TelegramNotLinked)
         {
             ClearPendingVerificationSession();
+            await _authService.RecordLoginAttemptAsync(user.Id, userIdentifier, webMethod, false, "TelegramNotLinked", "Telegram account not linked", HttpContext);
             TempData["ErrorMessage"] = "Your Telegram account must be linked and verified before signing in.";
             return RedirectToAction(nameof(Login));
         }
 
         if (verifyResult.Status == TwoFactorVerifyStatus.AlreadyUsed)
         {
+            await _authService.RecordLoginAttemptAsync(user.Id, userIdentifier, webMethod, false, "OtpReused", "Verification code already used", HttpContext);
             ModelState.AddModelError(string.Empty, "No active verification code was found. Please request a new code.");
             return View(model);
         }
 
         if (verifyResult.Status == TwoFactorVerifyStatus.Expired)
         {
+            await _authService.RecordLoginAttemptAsync(user.Id, userIdentifier, webMethod, false, "OtpExpired", "Verification code expired", HttpContext);
             ModelState.AddModelError(string.Empty, "Your verification code has expired. Please request a new code.");
             return View(model);
         }
 
         if (verifyResult.Status == TwoFactorVerifyStatus.TooManyAttempts)
         {
+            await _authService.RecordLoginAttemptAsync(user.Id, userIdentifier, webMethod, false, "TooManyAttempts", "Maximum OTP verification attempts exceeded", HttpContext);
             ModelState.AddModelError("Code", "Maximum verification attempts reached. Please request a new code.");
             return View(model);
         }
 
         if (verifyResult.Status != TwoFactorVerifyStatus.Verified)
         {
+            await _authService.RecordLoginAttemptAsync(user.Id, userIdentifier, webMethod, false, "InvalidOtp", "Invalid Telegram verification code", HttpContext);
             int remainingAttempts = verifyResult.RemainingAttempts ?? 0;
             ModelState.AddModelError("Code", $"Invalid verification code. You have {remainingAttempts} attempt(s) remaining.");
             return View(model);
@@ -471,6 +486,7 @@ public class AccountController : Controller
         if (!await _signInManager.CanSignInAsync(user))
         {
             ClearPendingVerificationSession();
+            await _authService.RecordLoginAttemptAsync(user.Id, userIdentifier, webMethod, false, "CannotSignIn", "User is not eligible to sign in", HttpContext);
             TempData["ErrorMessage"] = "Your account is not eligible to sign in. Please contact the administrator.";
             return RedirectToAction(nameof(Login));
         }
@@ -490,6 +506,7 @@ public class AccountController : Controller
 
         // Establish the authenticated identity session only after Telegram 2FA succeeds
         await _signInManager.SignInAsync(user, isPersistent: pendingSession.RememberMe);
+        await _authService.RecordLoginAttemptAsync(user.Id, userIdentifier, webMethod, true, "Success", null, HttpContext);
 
         _logger.LogInformation("Telegram 2FA verification completed successfully for user {UniversityId} ({UserId}) via {AuthMethod}.",
             user.UniversityId, user.Id, pendingSession.AuthMethod);
@@ -849,6 +866,7 @@ public class AccountController : Controller
             {
                 ClearPendingVerificationSession();
                 await SignOutExternalSchemeSafelyAsync();
+                await _authService.RecordLoginAttemptAsync(null, "Google OAuth", "Google", false, "ExternalProviderError", "External authentication cancelled or failed", HttpContext);
                 _logger.LogWarning("External authentication returned an error/cancellation response.");
                 ModelState.AddModelError(string.Empty, "External authentication was cancelled or failed. Please try again.");
                 return View("Login");
@@ -861,14 +879,17 @@ public class AccountController : Controller
             if (info == null)
             {
                 ClearPendingVerificationSession();
+                await _authService.RecordLoginAttemptAsync(null, "Google OAuth", "Google", false, "InvalidExternalLogin", "External login info missing or expired", HttpContext);
                 ModelState.AddModelError(string.Empty, "External login session expired or could not be verified. Please try again.");
                 return View("Login");
             }
 
+            var externalEmail = info.Principal?.FindFirstValue(ClaimTypes.Email) ?? info.ProviderDisplayName ?? info.LoginProvider;
             var externalResult = await _authService.InitiateExternalTwoFactorLoginAsync(info);
             if (externalResult.Status != ExternalLoginStatus.TwoFactorPending || externalResult.User == null)
             {
                 ClearPendingVerificationSession();
+                await _authService.RecordLoginAttemptAsync(externalResult.User?.Id, externalEmail, info.LoginProvider, false, externalResult.Status.ToString(), GetExternalLoginErrorMessage(externalResult.Status), HttpContext);
                 ModelState.AddModelError(string.Empty, GetExternalLoginErrorMessage(externalResult.Status));
                 return View("Login");
             }
@@ -877,6 +898,7 @@ public class AccountController : Controller
             if (!await _signInManager.CanSignInAsync(user))
             {
                 ClearPendingVerificationSession();
+                await _authService.RecordLoginAttemptAsync(user.Id, user.UniversityId ?? user.Email ?? externalEmail, info.LoginProvider, false, "CannotSignIn", "User is not eligible for external sign-in", HttpContext);
                 ModelState.AddModelError(string.Empty, "Your account is not eligible for external sign-in. Please contact the administrator.");
                 return View("Login");
             }

@@ -91,7 +91,7 @@ public class AuthService : IAuthService
                 return new CredentialCheckResult(CredentialCheckStatus.LockedOut, user);
             }
 
-            return new CredentialCheckResult(CredentialCheckStatus.InvalidCredentials);
+            return new CredentialCheckResult(CredentialCheckStatus.InvalidCredentials, user);
         }
 
         if (!user.IsActive)
@@ -1137,6 +1137,49 @@ public class AuthService : IAuthService
     private static string Base64UrlEncode(byte[] input)
     {
         return Convert.ToBase64String(input).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    }
+
+    private static string? Truncate(string? value, int maxLength)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var trimmed = value.Trim();
+        return trimmed.Length <= maxLength ? trimmed : trimmed[..maxLength];
+    }
+
+    public async Task RecordLoginAttemptAsync(
+        string? userId,
+        string? attemptedIdentifier,
+        string loginMethod,
+        bool isSuccess,
+        string status,
+        string? failureReason = null,
+        HttpContext? httpContext = null)
+    {
+        try
+        {
+            var rawIp = httpContext?.Connection?.RemoteIpAddress?.ToString();
+            var rawUa = httpContext?.Request?.Headers["User-Agent"].ToString();
+
+            var entry = new LoginHistory
+            {
+                UserId = string.IsNullOrWhiteSpace(userId) ? null : userId,
+                AttemptedIdentifier = Truncate(attemptedIdentifier, 256) ?? "Unknown",
+                LoginMethod = Truncate(loginMethod, 50) ?? "Unknown",
+                IsSuccess = isSuccess,
+                Status = Truncate(status, 100) ?? (isSuccess ? "Success" : "Failed"),
+                FailureReason = isSuccess ? null : Truncate(failureReason, 250),
+                IpAddress = Truncate(rawIp, 64),
+                UserAgent = Truncate(rawUa, 512),
+                AttemptedAtUtc = DateTime.UtcNow
+            };
+
+            _context.LoginHistories.Add(entry);
+            await _context.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to persist LoginHistory entry for method {LoginMethod}, status {Status}.", loginMethod, status);
+        }
     }
 
     private static byte[] Base64UrlDecode(string input)

@@ -944,9 +944,10 @@ public class StudentController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Route("Student/Course/{courseId:int}/Quiz/{courseItemId:int}/SaveAnswer")]
-    public async Task<IActionResult> SaveQuizAnswer(int courseId, int courseItemId, int attemptId, int questionId, int optionId)
+    public async Task<IActionResult> SaveQuizAnswer(int courseId, int courseItemId, int attemptId, int questionId, int? optionId = null, string? answerText = null)
     {
-        if (courseId <= 0 || courseItemId <= 0 || attemptId <= 0 || questionId <= 0 || optionId <= 0)
+        bool isEssayPayload = !optionId.HasValue || optionId.Value <= 0;
+        if (courseId <= 0 || courseItemId <= 0 || attemptId <= 0 || questionId <= 0 || (isEssayPayload && answerText == null))
         {
             return BadRequest(new { success = false, message = "Invalid quiz answer payload." });
         }
@@ -957,7 +958,9 @@ public class StudentController : Controller
             return Challenge();
         }
 
-        var result = await _curriculumService.SaveQuizAnswerAsync(currentUserId, courseId, courseItemId, attemptId, questionId, optionId);
+        var result = isEssayPayload
+            ? await _curriculumService.SaveQuizEssayAnswerAsync(currentUserId, courseId, courseItemId, attemptId, questionId, answerText)
+            : await _curriculumService.SaveQuizAnswerAsync(currentUserId, courseId, courseItemId, attemptId, questionId, optionId!.Value);
         if (result.Status == CurriculumOperationStatus.Forbidden)
         {
             return Forbid();
@@ -1019,7 +1022,7 @@ public class StudentController : Controller
     [ValidateAntiForgeryToken]
     [Route("Student/Course/{courseId:int}/Quiz/{courseItemId:int}/Submit")]
     [Route("Student/SubmitQuiz")]
-    public async Task<IActionResult> SubmitQuiz(int courseId, int courseItemId, Dictionary<int, int>? answers, int? attemptId = null)
+    public async Task<IActionResult> SubmitQuiz(int courseId, int courseItemId, Dictionary<int, int>? answers, int? attemptId = null, Dictionary<int, string>? essayAnswers = null)
     {
         if (courseId <= 0 || courseItemId <= 0)
         {
@@ -1055,7 +1058,8 @@ public class StudentController : Controller
             courseItemId,
             answers ?? new(),
             attemptId,
-            requireActiveAttempt: true);
+            requireActiveAttempt: true,
+            essayAnswers: essayAnswers);
 
         if (!result.IsSuccess)
         {

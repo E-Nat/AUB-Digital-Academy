@@ -14,7 +14,7 @@
                     <li class="breadcrumb-item active" aria-current="page">File Management</li>
                 </ol>
             </nav>
-            <h2 class="fw-bold text-dark fs-3 mb-1">
+            <h2 class="fw-bold text-body fs-3 mb-1">
                 <i class="bi bi-folder2-open text-primary me-2"></i>File Storage & Lifecycle Management
             </h2>
             <p class="text-muted text-sm mb-0">Monitor stored assignment attachments, audit file retention, and manage soft deletion and recovery.</p>
@@ -42,11 +42,11 @@
     <!-- Storage Metric Cards -->
     <div class="row g-3 mb-4">
         <div class="col-12 col-sm-6 col-xl-3">
-            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-body h-100">
                 <div class="d-flex align-items-center justify-content-between">
                     <div>
                         <span class="text-muted text-xs fw-semibold text-uppercase">Total Attachments</span>
-                        <h3 class="fw-bold text-dark mt-1 mb-0">@Model.TotalFilesCount</h3>
+                        <h3 class="fw-bold text-body mt-1 mb-0">@Model.TotalFilesCount</h3>
                     </div>
                     <div class="rounded-3 d-flex align-items-center justify-content-center bg-primary bg-opacity-10 text-primary" style="width: 48px; height: 48px;">
                         <i class="bi bi-files fs-4"></i>
@@ -55,7 +55,7 @@
             </div>
         </div>
         <div class="col-12 col-sm-6 col-xl-3">
-            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-body h-100">
                 <div class="d-flex align-items-center justify-content-between">
                     <div>
                         <span class="text-muted text-xs fw-semibold text-uppercase">Active Files</span>
@@ -68,7 +68,7 @@
             </div>
         </div>
         <div class="col-12 col-sm-6 col-xl-3">
-            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-body h-100">
                 <div class="d-flex align-items-center justify-content-between">
                     <div>
                         <span class="text-muted text-xs fw-semibold text-uppercase">Soft-Deleted Files</span>
@@ -81,11 +81,11 @@
             </div>
         </div>
         <div class="col-12 col-sm-6 col-xl-3">
-            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-body h-100">
                 <div class="d-flex align-items-center justify-content-between">
                     <div>
                         <span class="text-muted text-xs fw-semibold text-uppercase">Total Storage Used</span>
-                        <h3 class="fw-bold text-dark mt-1 mb-0">
+                        <h3 class="fw-bold text-body mt-1 mb-0">
                             @if (Model.TotalStorageBytes >= 1024 * 1024 * 1024)
                             {
                                 @((Model.TotalStorageBytes / (1024.0 * 1024.0 * 1024.0)).ToString("F2")) <span class="fs-6 fw-normal text-muted">GB</span>
@@ -109,10 +109,10 @@
     </div>
 
     <!-- Files Table Card -->
-    <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
-        <div class="card-header bg-white border-bottom p-4 d-flex align-items-center justify-content-between flex-wrap gap-3">
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-body">
+        <div class="card-header bg-body border-bottom p-4 d-flex align-items-center justify-content-between flex-wrap gap-3">
             <div>
-                <h5 class="fw-bold text-dark mb-0">Stored Student Files & Audit Trail</h5>
+                <h5 class="fw-bold text-body mb-0">Stored Student Files & Audit Trail</h5>
                 <small class="text-muted">Preserves all student work on physical storage with recovery capabilities.</small>
             </div>
         </div>
@@ -121,7 +121,7 @@
             {
                 <div class="text-center py-5">
                     <i class="bi bi-folder-x fs-1 text-muted opacity-50 d-block mb-2"></i>
-                    <h6 class="fw-semibold text-dark">No student files stored yet</h6>
+                    <h6 class="fw-semibold text-body">No student files stored yet</h6>
                     <p class="text-muted text-sm mb-0">Uploaded assignment attachments will appear here.</p>
                 </div>
             }
@@ -143,7 +143,7 @@
                         <tbody>
                             @foreach (var file in Model.Files)
                             {
-                                <tr class="@(file.IsDeleted ? "bg-light text-muted opacity-75" : "")">
+                                <tr class="@(file.IsDeleted ? "bg-body-tertiary text-muted opacity-75" : "")">
                                     <td class="ps-4">
                                         <div class="d-flex align-items-center gap-2">
                                             @if (file.OriginalFileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
@@ -163,18 +163,18 @@
                                                 <i class="bi bi-file-earmark-fill text-secondary fs-4"></i>
                                             }
                                             <div>
-                                                <span class="fw-semibold text-dark text-break">@file.OriginalFileName</span>
+                                                <span class="fw-semibold text-body text-break">@file.OriginalFileName</span>
                                                 <div class="text-xs text-muted">ID: #@file.Id · Submission #@file.SubmissionId</div>
                                             </div>
                                         </div>
                                     </td>
                                     <td>
-                                        <div class="fw-medium text-dark">@file.StudentName</div>
+                                        <div class="fw-medium text-body">@file.StudentName</div>
                                         <div class="text-xs text-muted">@file.StudentEmail</div>
                                     </td>
                                     <td>
                                         <span class="badge bg-primary bg-opacity-10 text-primary text-xs">@file.CourseCode</span>
-                                        <div class="text-xs fw-medium text-dark mt-1">@file.AssignmentTitle</div>
+                                        <div class="text-xs fw-medium text-body mt-1">@file.AssignmentTitle</div>
                                     </td>
                                     <td>
                                         <span class="text-xs">
@@ -219,16 +219,17 @@
                                     </td>
                                     <td class="pe-4 text-end">
                                         <div class="d-inline-flex align-items-center gap-1">
-                                            <a href="/Admin/Files/Download/@file.Id" class="btn btn-sm btn-outline-primary rounded-pill px-2 py-1 text-xs" title="Download File">
-                                                <i class="bi bi-download"></i>
+                                            <a href="/Admin/Files/Download/@file.Id" class="btn btn-sm btn-outline-primary rounded-pill px-2 py-1 text-xs" title="Download File" aria-label="Download @file.OriginalFileName">
+                                                <i class="bi bi-download" aria-hidden="true"></i>
                                             </a>
                                             @if (!file.IsDeleted)
                                             {
                                                 <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-2 py-1 text-xs"
                                                         data-bs-toggle="modal"
                                                         data-bs-target="#deleteFileModal_@file.Id"
-                                                        title="Soft Delete File">
-                                                    <i class="bi bi-trash"></i>
+                                                        title="Soft Delete File"
+                                                        aria-label="Soft delete @file.OriginalFileName">
+                                                    <i class="bi bi-trash" aria-hidden="true"></i>
                                                 </button>
 
                                                 <!-- Soft Delete Modal -->
@@ -246,13 +247,13 @@
                                                                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                                                 </div>
                                                                 <div class="modal-body p-4">
-                                                                    <p class="text-dark mb-2">Are you sure you want to soft-delete:</p>
-                                                                    <div class="p-3 bg-light rounded-3 border mb-3">
-                                                                        <strong class="text-dark">@file.OriginalFileName</strong>
+                                                                    <p class="text-body mb-2">Are you sure you want to soft-delete:</p>
+                                                                    <div class="p-3 bg-body-tertiary rounded-3 border mb-3">
+                                                                        <strong class="text-body">@file.OriginalFileName</strong>
                                                                         <div class="text-xs text-muted mt-1">Uploaded by @file.StudentName on @file.UploadedAt.ToString("MMM dd, yyyy")</div>
                                                                     </div>
                                                                     <div class="mb-3">
-                                                                        <label class="form-label small fw-bold text-dark">Reason for Deletion <span class="text-muted fw-normal">(Optional)</span></label>
+                                                                        <label class="form-label small fw-bold text-body">Reason for Deletion <span class="text-muted fw-normal">(Optional)</span></label>
                                                                         <input type="text" name="reason" class="form-control" placeholder="e.g. Inappropriate content, Student requested removal, etc." maxlength="500" />
                                                                     </div>
                                                                     <div class="alert alert-info small mb-0 d-flex align-items-center gap-2">
@@ -260,8 +261,8 @@
                                                                         <div>Physical file will be safely preserved on disk and can be restored at any time.</div>
                                                                     </div>
                                                                 </div>
-                                                                <div class="modal-footer border-top bg-light">
-                                                                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
+                                                                <div class="modal-footer border-top bg-body-tertiary">
+                                                                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
                                                                     <button type="submit" class="btn btn-danger d-inline-flex align-items-center gap-2">
                                                                         <i class="bi bi-trash"></i>
                                                                         <span>Confirm Soft Delete</span>
@@ -277,7 +278,7 @@
                                                 <form asp-controller="Admin" asp-action="RestoreFile" method="post" class="d-inline">
                                                     @Html.AntiForgeryToken()
                                                     <input type="hidden" name="id" value="@file.Id" />
-                                                    <button type="submit" class="btn btn-sm btn-outline-success rounded-pill px-2 py-1 text-xs" title="Restore File">
+                                                    <button type="submit" class="btn btn-sm btn-outline-success rounded-pill px-2 py-1 text-xs" title="Restore File" aria-label="Restore @file.OriginalFileName">
                                                         <i class="bi bi-arrow-counterclockwise"></i> Restore
                                                     </button>
                                                 </form>
@@ -288,6 +289,20 @@
                             }
                         </tbody>
                     </table>
+                </div>
+                <div class="card-footer bg-body border-top py-3 px-4">
+                    @{
+                        var filesPagination = new AUBDigitalAcademy.Models.ViewModels.PaginationViewModel
+                        {
+                            Page = Model.Page,
+                            PageSize = Model.PageSize,
+                            TotalCount = Model.TotalFilesCount,
+                            Action = "Files",
+                            Controller = "Admin",
+                            ItemLabel = "files"
+                        };
+                    }
+                    <partial name="_PaginationPartial" model="filesPagination" />
                 </div>
             }
         </div>

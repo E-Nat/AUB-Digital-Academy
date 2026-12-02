@@ -24,5 +24,7 @@ public class QuizAttemptAnswer
     [ForeignKey(nameof(SelectedOptionId))]
     public virtual QuestionOption? SelectedOption { get; set; }
 
+    public string? AnswerText { get; set; }
+
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
 }

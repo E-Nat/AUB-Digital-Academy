@@ -1,0 +1,94 @@
+@model AUBDigitalAcademy.Models.ViewModels.PaginationViewModel
+@{
+    if (Model == null) { return; }
+    var totalPages = Model.TotalPages;
+    var currentPage = Model.Page;
+    var startPage = Math.Max(1, currentPage - 2);
+    var endPage = Math.Min(totalPages, currentPage + 2);
+    if (endPage - startPage < 4)
+    {
+        startPage = Math.Max(1, endPage - 4);
+        endPage = Math.Min(totalPages, startPage + 4);
+    }
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <span class="small text-body-secondary">
+        @if (Model.TotalCount == 0)
+        {
+            <span>Showing <strong>0</strong> @Model.ItemLabel</span>
+        }
+        else
+        {
+            <span>Showing <strong>@Model.FirstItemIndex–@Model.LastItemIndex</strong> of <strong>@Model.TotalCount</strong> @Model.ItemLabel</span>
+        }
+    </span>
+
+    @if (totalPages > 1)
+    {
+        <nav aria-label="Pagination">
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item @(Model.HasPreviousPage ? "" : "disabled")">
+                    <a class="page-link"
+                       asp-controller="@Model.Controller"
+                       asp-action="@Model.Action"
+                       asp-all-route-data="@Model.BuildRouteValues(Math.Max(1, currentPage - 1))"
+                       aria-label="Previous page"
+                       tabindex="@(Model.HasPreviousPage ? null : "-1")">
+                        <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                    </a>
+                </li>
+
+                @if (startPage > 1)
+                {
+                    <li class="page-item">
+                        <a class="page-link"
+                           asp-controller="@Model.Controller"
+                           asp-action="@Model.Action"
+                           asp-all-route-data="@Model.BuildRouteValues(1)">1</a>
+                    </li>
+                    @if (startPage > 2)
+                    {
+                        <li class="page-item disabled"><span class="page-link">…</span></li>
+                    }
+                }
+
+                @for (int p = startPage; p <= endPage; p++)
+                {
+                    <li class="page-item @(p == currentPage ? "active" : "")">
+                        <a class="page-link"
+                           asp-controller="@Model.Controller"
+                           asp-action="@Model.Action"
+                           asp-all-route-data="@Model.BuildRouteValues(p)"
+                           aria-current="@(p == currentPage ? "page" : null)">@p</a>
+                    </li>
+                }
+
+                @if (endPage < totalPages)
+                {
+                    @if (endPage < totalPages - 1)
+                    {
+                        <li class="page-item disabled"><span class="page-link">…</span></li>
+                    }
+                    <li class="page-item">
+                        <a class="page-link"
+                           asp-controller="@Model.Controller"
+                           asp-action="@Model.Action"
+                           asp-all-route-data="@Model.BuildRouteValues(totalPages)">@totalPages</a>
+                    </li>
+                }
+
+                <li class="page-item @(Model.HasNextPage ? "" : "disabled")">
+                    <a class="page-link"
+                       asp-controller="@Model.Controller"
+                       asp-action="@Model.Action"
+                       asp-all-route-data="@Model.BuildRouteValues(Math.Min(totalPages, currentPage + 1))"
+                       aria-label="Next page"
+                       tabindex="@(Model.HasNextPage ? null : "-1")">
+                        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+    }
+</div>

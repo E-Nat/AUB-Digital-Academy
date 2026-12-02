@@ -235,6 +235,58 @@ public class TeacherQuizItemViewModel
     public int QuestionCount { get; set; }
     public int TotalAttempts { get; set; }
     public double AverageScore { get; set; }
+    public bool HasEssayQuestions { get; set; }
+    public int PendingGradingCount { get; set; }
+}
+
+public class TeacherQuizSubmissionListViewModel
+{
+    public int QuizId { get; set; }
+    public int CourseItemId { get; set; }
+    public int CourseId { get; set; }
+    public string CourseCode { get; set; } = string.Empty;
+    public string CourseTitle { get; set; } = string.Empty;
+    public string QuizTitle { get; set; } = string.Empty;
+    public double PassingScore { get; set; }
+    public bool CanGrade { get; set; }
+    public List<TeacherQuizSubmissionItemViewModel> Submissions { get; set; } = new();
+}
+
+public class TeacherQuizSubmissionItemViewModel
+{
+    public int SubmissionId { get; set; }
+    public int QuizId { get; set; }
+    public string StudentId { get; set; } = string.Empty;
+    public string StudentName { get; set; } = string.Empty;
+    public string StudentEmail { get; set; } = string.Empty;
+    public string? StudentUniversityId { get; set; }
+    public int AttemptNumber { get; set; } = 1;
+    public double Score { get; set; }
+    public double EarnedPoints { get; set; }
+    public double TotalPoints { get; set; }
+    public bool IsPassed { get; set; }
+    public bool IsAutoFinalized { get; set; }
+    public bool RequiresManualGrading { get; set; }
+    public bool IsManualGradingCompleted { get; set; }
+    public bool IsPendingReview => RequiresManualGrading && !IsManualGradingCompleted;
+    public DateTime SubmittedAt { get; set; }
+    public DateTime? GradedAt { get; set; }
+    public string? GradedByName { get; set; }
+    public bool CanGrade { get; set; }
+    public List<TeacherQuizAnswerDetailViewModel> Answers { get; set; } = new();
+}
+
+public class TeacherQuizAnswerDetailViewModel
+{
+    public int QuestionId { get; set; }
+    public string QuestionText { get; set; } = string.Empty;
+    public QuestionType Type { get; set; }
+    public double MaxPoints { get; set; }
+    public double EarnedPoints { get; set; }
+    public bool? IsCorrect { get; set; }
+    public string? AnswerText { get; set; }
+    public string? Feedback { get; set; }
+    public bool IsPendingManualGrade => Type == QuestionType.Essay && IsCorrect == null;
 }
 
 public class TeacherBookItemViewModel

@@ -27,7 +27,7 @@ public class UserService : IUserService
         _logger = logger;
     }
 
-    public async Task<IEnumerable<UserListViewModel>> GetUsersAsync(string? role = null, string? searchTerm = null, bool? isActive = null)
+    private async Task<IQueryable<User>> BuildFilteredUsersQueryAsync(string? role, string? searchTerm, bool? isActive)
     {
         var query = _context.Users.AsNoTracking().AsQueryable();
 
@@ -37,10 +37,9 @@ public class UserService : IUserService
             var roleEntity = await _roleManager.FindByNameAsync(role);
             if (roleEntity != null)
             {
-                var userIdsInRole = await _context.UserRoles
+                var userIdsInRole = _context.UserRoles
                     .Where(ur => ur.RoleId == roleEntity.Id)
-                    .Select(ur => ur.UserId)
-                    .ToListAsync();
+                    .Select(ur => ur.UserId);
 
                 query = query.Where(u => userIdsInRole.Contains(u.Id));
             }
@@ -62,44 +61,61 @@ public class UserService : IUserService
             query = query.Where(u => u.IsActive == isActive.Value);
         }
 
-        var users = await query
-            .Include(u => u.TaughtCourses)
-            .Include(u => u.AssistedCourses)
-            .Include(u => u.Enrollments)
-            .OrderByDescending(u => u.CreatedAt)
+        return query;
+    }
+
+    private async Task<List<UserListViewModel>> ProjectUsersAsync(IQueryable<User> orderedQuery)
+    {
+        var users = await orderedQuery
+            .Select(u => new
+            {
+                u.Id,
+                u.FullName,
+                u.Email,
+                u.UniversityId,
+                u.Avatar,
+                u.IsActive,
+                u.CreatedAt,
+                TaughtCoursesCount = u.TaughtCourses.Count(),
+                AssistedCoursesCount = u.AssistedCourses.Count(),
+                EnrollmentsCount = u.Enrollments.Count()
+            })
             .ToListAsync();
 
-        // Join roles efficiently
-        var userRolesList = await (
-            from ur in _context.UserRoles
-            join r in _context.Roles on ur.RoleId equals r.Id
-            select new { ur.UserId, RoleName = r.Name }
-        ).ToListAsync();
+        var userIds = users.Select(u => u.Id).ToList();
+        var userRolesList = userIds.Count == 0
+            ? new List<UserRolePair>()
+            : await (
+                from ur in _context.UserRoles
+                join r in _context.Roles on ur.RoleId equals r.Id
+                where userIds.Contains(ur.UserId)
+                select new UserRolePair(ur.UserId, r.Name)
+            ).ToListAsync();
 
         var userRoleDict = userRolesList
             .GroupBy(x => x.UserId)
             .ToDictionary(g => g.Key, g => g.Select(x => x.RoleName).FirstOrDefault() ?? "Student");
 
-        var result = new List<UserListViewModel>();
+        var result = new List<UserListViewModel>(users.Count);
         foreach (var u in users)
         {
             var userRole = userRoleDict.TryGetValue(u.Id, out var rName) ? rName : "Student";
-            int count = 0;
-            string countLabel = "";
+            int count;
+            string countLabel;
 
             if (userRole == "Teacher")
             {
-                count = u.TaughtCourses?.Count ?? 0;
+                count = u.TaughtCoursesCount;
                 countLabel = "Courses Taught";
             }
             else if (userRole == "Assistance")
             {
-                count = u.AssistedCourses?.Count ?? 0;
+                count = u.AssistedCoursesCount;
                 countLabel = "Assisted Courses";
             }
             else if (userRole == "Student")
             {
-                count = u.Enrollments?.Count ?? 0;
+                count = u.EnrollmentsCount;
                 countLabel = "Enrollments";
             }
             else
@@ -124,6 +140,38 @@ public class UserService : IUserService
         }
 
         return result;
+    }
+
+    private sealed record UserRolePair(string UserId, string? RoleName);
+
+    public async Task<IEnumerable<UserListViewModel>> GetUsersAsync(string? role = null, string? searchTerm = null, bool? isActive = null)
+    {
+        var query = await BuildFilteredUsersQueryAsync(role, searchTerm, isActive);
+        return await ProjectUsersAsync(query.OrderByDescending(u => u.CreatedAt));
+    }
+
+    public async Task<PagedResult<UserListViewModel>> GetUsersPagedAsync(string? role = null, string? searchTerm = null, bool? isActive = null, int page = 1, int pageSize = 20)
+    {
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var query = await BuildFilteredUsersQueryAsync(role, searchTerm, isActive);
+        var totalCount = await query.CountAsync();
+        var totalPages = Math.Max(1, (int)Math.Ceiling((double)totalCount / pageSize));
+        var currentPage = Math.Clamp(page, 1, totalPages);
+
+        var pagedQuery = query
+            .OrderByDescending(u => u.CreatedAt)
+            .Skip((currentPage - 1) * pageSize)
+            .Take(pageSize);
+
+        var items = await ProjectUsersAsync(pagedQuery);
+
+        return new PagedResult<UserListViewModel>
+        {
+            Items = items,
+            Page = currentPage,
+            PageSize = pageSize,
+            TotalCount = totalCount
+        };
     }
 
     public async Task<UserDetailsViewModel?> GetUserByIdAsync(string id)

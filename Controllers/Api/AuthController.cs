@@ -63,6 +63,7 @@ public class AuthController : ControllerBase
         switch (authResult.Status)
         {
             case CredentialCheckStatus.InvalidCredentials:
+                await _authService.RecordLoginAttemptAsync(authResult.User?.Id, request.LoginId, "ApiJwt", false, "InvalidCredentials", "Invalid credentials", HttpContext);
                 return Unauthorized(new
                 {
                     success = false,
@@ -71,6 +72,7 @@ public class AuthController : ControllerBase
                 });
 
             case CredentialCheckStatus.LockedOut:
+                await _authService.RecordLoginAttemptAsync(authResult.User?.Id, request.LoginId, "ApiJwt", false, "AccountLocked", "Account locked out", HttpContext);
                 return StatusCode(StatusCodes.Status423Locked, new
                 {
                     success = false,
@@ -79,6 +81,7 @@ public class AuthController : ControllerBase
                 });
 
             case CredentialCheckStatus.InactiveAccount:
+                await _authService.RecordLoginAttemptAsync(authResult.User?.Id, request.LoginId, "ApiJwt", false, "AccountInactive", "Account deactivated", HttpContext);
                 return StatusCode(StatusCodes.Status403Forbidden, new
                 {
                     success = false,
@@ -87,6 +90,7 @@ public class AuthController : ControllerBase
                 });
 
             case CredentialCheckStatus.TelegramNotLinked:
+                await _authService.RecordLoginAttemptAsync(authResult.User?.Id, request.LoginId, "ApiJwt", false, "TelegramNotLinked", "Telegram account not linked", HttpContext);
                 return StatusCode(StatusCodes.Status403Forbidden, new
                 {
                     success = false,
@@ -101,6 +105,7 @@ public class AuthController : ControllerBase
 
         if (challenge.Status == TwoFactorDispatchStatus.InvalidConfiguration)
         {
+            await _authService.RecordLoginAttemptAsync(user.Id, user.UniversityId ?? user.Email ?? request.LoginId, "ApiJwt", false, "ConfigurationError", "Invalid JWT configuration", HttpContext);
             return StatusCode(StatusCodes.Status500InternalServerError, new
             {
                 success = false,
@@ -111,6 +116,7 @@ public class AuthController : ControllerBase
 
         if (challenge.Status != TwoFactorDispatchStatus.Sent)
         {
+            await _authService.RecordLoginAttemptAsync(user.Id, user.UniversityId ?? user.Email ?? request.LoginId, "ApiJwt", false, "OtpDeliveryFailed", "Telegram OTP dispatch failed", HttpContext);
             return StatusCode(StatusCodes.Status503ServiceUnavailable, new
             {
                 success = false,
@@ -157,10 +163,12 @@ public class AuthController : ControllerBase
         }
 
         var verifyResult = await _authService.VerifyApiTwoFactorAsync(request.VerificationId, request.Code);
+        var apiIdentifier = verifyResult.User?.UniversityId ?? verifyResult.User?.Email ?? verifyResult.User?.UserName ?? "API 2FA";
 
         switch (verifyResult.Status)
         {
             case TwoFactorVerifyStatus.InvalidToken:
+                await _authService.RecordLoginAttemptAsync(verifyResult.User?.Id, apiIdentifier, "ApiJwt2FA", false, "InvalidVerification", "Invalid verification session", HttpContext);
                 return Unauthorized(new
                 {
                     success = false,
@@ -169,6 +177,7 @@ public class AuthController : ControllerBase
                 });
 
             case TwoFactorVerifyStatus.Expired:
+                await _authService.RecordLoginAttemptAsync(verifyResult.User?.Id, apiIdentifier, "ApiJwt2FA", false, "OtpExpired", "Verification code expired", HttpContext);
                 return Unauthorized(new
                 {
                     success = false,
@@ -177,6 +186,7 @@ public class AuthController : ControllerBase
                 });
 
             case TwoFactorVerifyStatus.AlreadyUsed:
+                await _authService.RecordLoginAttemptAsync(verifyResult.User?.Id, apiIdentifier, "ApiJwt2FA", false, "OtpReused", "Verification code already used", HttpContext);
                 return Unauthorized(new
                 {
                     success = false,
@@ -185,6 +195,7 @@ public class AuthController : ControllerBase
                 });
 
             case TwoFactorVerifyStatus.TooManyAttempts:
+                await _authService.RecordLoginAttemptAsync(verifyResult.User?.Id, apiIdentifier, "ApiJwt2FA", false, "TooManyAttempts", "Maximum OTP attempts exceeded", HttpContext);
                 return StatusCode(StatusCodes.Status429TooManyRequests, new
                 {
                     success = false,
@@ -193,6 +204,7 @@ public class AuthController : ControllerBase
                 });
 
             case TwoFactorVerifyStatus.InvalidCode:
+                await _authService.RecordLoginAttemptAsync(verifyResult.User?.Id, apiIdentifier, "ApiJwt2FA", false, "InvalidOtp", "Invalid verification code", HttpContext);
                 return Unauthorized(new
                 {
                     success = false,
@@ -202,6 +214,7 @@ public class AuthController : ControllerBase
                 });
 
             case TwoFactorVerifyStatus.LockedOut:
+                await _authService.RecordLoginAttemptAsync(verifyResult.User?.Id, apiIdentifier, "ApiJwt2FA", false, "AccountLocked", "Account temporarily locked", HttpContext);
                 return StatusCode(StatusCodes.Status423Locked, new
                 {
                     success = false,
@@ -211,6 +224,7 @@ public class AuthController : ControllerBase
 
             case TwoFactorVerifyStatus.UserUnavailable:
             case TwoFactorVerifyStatus.TelegramNotLinked:
+                await _authService.RecordLoginAttemptAsync(verifyResult.User?.Id, apiIdentifier, "ApiJwt2FA", false, "AccessDenied", "Account unavailable or Telegram not linked", HttpContext);
                 return StatusCode(StatusCodes.Status403Forbidden, new
                 {
                     success = false,
@@ -226,6 +240,7 @@ public class AuthController : ControllerBase
         var tokenResult = _authService.GenerateJwtToken(user, roleUpper);
         if (tokenResult == null)
         {
+            await _authService.RecordLoginAttemptAsync(user.Id, user.UniversityId ?? user.Email ?? user.UserName, "ApiJwt2FA", false, "ConfigurationError", "Invalid JWT configuration", HttpContext);
             return StatusCode(StatusCodes.Status500InternalServerError, new
             {
                 success = false,
@@ -234,6 +249,7 @@ public class AuthController : ControllerBase
             });
         }
 
+        await _authService.RecordLoginAttemptAsync(user.Id, user.UniversityId ?? user.Email ?? user.UserName, "ApiJwt2FA", true, "Authenticated", null, HttpContext);
         _logger.LogInformation("API user {UserId} ({Role}) authenticated via Telegram 2FA.", user.Id, roleUpper);
 
         return Ok(new

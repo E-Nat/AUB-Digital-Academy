@@ -1,4 +1,5 @@
 using AUBDigitalAcademy.Models;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 
 namespace AUBDigitalAcademy.Services.Interfaces;
@@ -123,4 +124,12 @@ public interface IAuthService
     JwtTokenResult? GenerateJwtToken(User user, string role);
     Dictionary<string, string>? ValidateJwtToken(string token);
     Task<(User User, IReadOnlyList<string> Roles)?> ValidateApiBearerTokenAsync(string token);
+    Task RecordLoginAttemptAsync(
+        string? userId,
+        string? attemptedIdentifier,
+        string loginMethod,
+        bool isSuccess,
+        string status,
+        string? failureReason = null,
+        HttpContext? httpContext = null);
 }

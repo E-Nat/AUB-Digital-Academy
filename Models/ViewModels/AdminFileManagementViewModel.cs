@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-
 namespace AUBDigitalAcademy.Models.ViewModels;
 
 public class AdminFileItemViewModel
@@ -31,8 +27,14 @@ public class AdminFileItemViewModel
 public class AdminFileManagementViewModel
 {
     public List<AdminFileItemViewModel> Files { get; set; } = new();
-    public int TotalFilesCount => Files.Count;
-    public int ActiveFilesCount => Files.Count(f => !f.IsDeleted);
-    public int SoftDeletedFilesCount => Files.Count(f => f.IsDeleted);
-    public long TotalStorageBytes => Files.Sum(f => f.FileSizeBytes);
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 20;
+    public int TotalFilesCount { get; set; }
+    public int ActiveFilesCount { get; set; }
+    public int SoftDeletedFilesCount { get; set; }
+    public long TotalStorageBytes { get; set; }
+
+    public int TotalPages => PageSize > 0 ? Math.Max(1, (int)Math.Ceiling((double)TotalFilesCount / PageSize)) : 1;
+    public bool HasPreviousPage => Page > 1;
+    public bool HasNextPage => Page < TotalPages;
 }

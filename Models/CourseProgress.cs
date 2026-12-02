@@ -10,6 +10,9 @@ public class CourseProgress
     [Required]
     public string StudentId { get; set; } = string.Empty;
 
+    [ForeignKey(nameof(StudentId))]
+    public virtual User Student { get; set; } = null!;
+
     public int CourseItemId { get; set; }
 
     [ForeignKey(nameof(CourseItemId))]

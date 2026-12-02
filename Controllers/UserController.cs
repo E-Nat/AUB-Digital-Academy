@@ -26,7 +26,7 @@ public class UserController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index(string? role = null, string? search = null, bool? status = null)
+    public async Task<IActionResult> Index(string? role = null, string? search = null, bool? status = null, int page = 1, int pageSize = 20)
     {
         ViewData["Title"] = "User Management";
         ViewData["ActivePage"] = "Users";
@@ -34,9 +34,25 @@ public class UserController : Controller
         ViewData["CurrentSearch"] = search ?? string.Empty;
         ViewData["CurrentStatus"] = status.HasValue ? (status.Value ? "Active" : "Inactive") : "All";
 
-        var users = await _userService.GetUsersAsync(role, search, status);
+        var paged = await _userService.GetUsersPagedAsync(role, search, status, page, pageSize);
         ViewBag.Counts = await _userService.GetUserCountsAsync();
-        return View(users);
+        ViewBag.Pagination = new PaginationViewModel
+        {
+            Page = paged.Page,
+            PageSize = paged.PageSize,
+            TotalCount = paged.TotalCount,
+            Action = nameof(Index),
+            Controller = "User",
+            ItemLabel = "user accounts",
+            RouteValues = new Dictionary<string, string?>
+            {
+                ["role"] = string.IsNullOrWhiteSpace(role) ? "All" : role,
+                ["search"] = string.IsNullOrWhiteSpace(search) ? null : search,
+                ["status"] = status?.ToString().ToLowerInvariant()
+            }
+        };
+
+        return View(paged.Items);
     }
 
     [HttpGet]

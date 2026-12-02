@@ -29,5 +29,8 @@ public class QuizSubmissionAnswer
 
     public bool? IsCorrect { get; set; }
 
+    [StringLength(2000)]
+    public string? Feedback { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

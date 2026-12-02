@@ -145,9 +145,12 @@
                 <div class="card border rounded-3 p-4 p-md-5 bg-white shadow-sm mb-4" id="startNextAttemptCard">
                     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 border-bottom pb-3 mb-4">
                         <div>
-                            <span class="badge @(Model.LatestIsAutoFinalized ? "bg-warning text-dark border border-warning" : (Model.LatestIsPassed == true ? "bg-success-subtle text-success border border-success-subtle" : "bg-danger-subtle text-danger border border-danger-subtle")) mb-2">
-                                <i class="bi @(Model.LatestIsAutoFinalized ? "bi-hourglass-bottom" : (Model.LatestIsPassed == true ? "bi-check-circle-fill" : "bi-x-circle-fill")) me-1"></i>
-                                @(Model.LatestIsAutoFinalized ? "Expired (Auto-Finalized)" : (Model.LatestIsPassed == true ? "Passed" : "Submitted"))
+                            @{
+                                bool latestPendingReview = Model.LatestRequiresManualGrading && !Model.LatestIsManualGradingCompleted;
+                            }
+                            <span class="badge @(Model.LatestIsAutoFinalized ? "bg-warning text-dark border border-warning" : (latestPendingReview ? "bg-info text-dark border border-info" : (Model.LatestIsPassed == true ? "bg-success-subtle text-success border border-success-subtle" : "bg-danger-subtle text-danger border border-danger-subtle"))) mb-2">
+                                <i class="bi @(Model.LatestIsAutoFinalized ? "bi-hourglass-bottom" : (latestPendingReview ? "bi-hourglass-split" : (Model.LatestIsPassed == true ? "bi-check-circle-fill" : "bi-x-circle-fill"))) me-1"></i>
+                                @(Model.LatestIsAutoFinalized ? "Expired (Auto-Finalized)" : (latestPendingReview ? "Pending Essay Grading" : (Model.LatestIsPassed == true ? "Passed" : "Submitted")))
                             </span>
                             <h4 class="fw-bold text-dark mb-1">
                                 @(Model.LatestIsAutoFinalized ? "Previous Attempt Expired" : "Previous Attempt Completed")
@@ -281,20 +284,44 @@
                     @for (int i = 0; i < Model.Questions.Count; i++)
                     {
                         var q = Model.Questions[i];
-                        <div class="card border rounded-3 p-4 bg-white shadow-sm mb-4">
-                            <div class="d-flex align-items-center justify-content-between border-bottom pb-3 mb-3">
-                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 fw-bold">
-                                    Question @(i + 1) of @Model.TotalQuestions
-                                </span>
-                                <span class="badge bg-light text-muted border">
+                        <div class="card border rounded-3 p-4 bg-body shadow-sm mb-4">
+                            <div class="d-flex align-items-center justify-content-between border-bottom pb-3 mb-3 flex-wrap gap-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 fw-bold">
+                                        Question @(i + 1) of @Model.TotalQuestions
+                                    </span>
+                                    @if (q.Type == AUBDigitalAcademy.Models.Enums.QuestionType.Essay)
+                                    {
+                                        <span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill px-2 py-1">
+                                            <i class="bi bi-textarea-t me-1"></i>Essay
+                                        </span>
+                                    }
+                                </div>
+                                <span class="badge bg-body-tertiary text-muted border">
                                     <i class="bi bi-gem me-1 text-warning"></i>@q.Points @(q.Points == 1 ? "Point" : "Points")
                                 </span>
                             </div>
 
-                            <h5 class="fw-bold text-dark mb-4 lh-base">@q.Text</h5>
+                            <h5 class="fw-bold text-body mb-4 lh-base">@q.Text</h5>
 
                             <div class="options-container">
-                                @if (q.Options.Count == 0)
+                                @if (q.Type == AUBDigitalAcademy.Models.Enums.QuestionType.Essay)
+                                {
+                                    var savedEssayText = Model.SavedEssayAnswers.TryGetValue(q.QuestionId, out var essayVal) ? essayVal : string.Empty;
+                                    <div class="mb-2">
+                                        <label class="form-label small fw-semibold text-muted" for="essay_@q.QuestionId">
+                                            Your Written Response (graded manually by instructor):
+                                        </label>
+                                        <textarea class="form-control quiz-essay-textarea"
+                                                  id="essay_@q.QuestionId"
+                                                  name="essayAnswers[@q.QuestionId]"
+                                                  rows="5"
+                                                  maxlength="20000"
+                                                  data-question-id="@q.QuestionId"
+                                                  placeholder="Write your detailed answer here...">@savedEssayText</textarea>
+                                    </div>
+                                }
+                                else if (q.Options.Count == 0)
                                 {
                                     <div class="alert alert-light small text-muted">No options configured for this question.</div>
                                 }
@@ -304,7 +331,7 @@
                                     {
                                         var optRadioId = $"opt_{q.QuestionId}_{opt.OptionId}";
                                         bool isSavedChoice = Model.SavedAnswers.TryGetValue(q.QuestionId, out var savedOptId) && savedOptId == opt.OptionId;
-                                        <div class="card border rounded-3 p-3 mb-2 quiz-option-card bg-light-subtle">
+                                        <div class="card border rounded-3 p-3 mb-2 quiz-option-card bg-body-tertiary">
                                             <div class="form-check d-flex align-items-center m-0">
                                                 <input class="form-check-input me-3 flex-shrink-0 quiz-answer-radio"
                                                        type="radio"
@@ -314,7 +341,7 @@
                                                        data-question-id="@q.QuestionId"
                                                        checked="@(isSavedChoice ? "checked" : null)"
                                                        style="cursor:pointer;" />
-                                                <label class="form-check-label w-100 text-dark" for="@optRadioId" style="cursor:pointer;">
+                                                <label class="form-check-label w-100 text-body" for="@optRadioId" style="cursor:pointer;">
                                                     @opt.Text
                                                 </label>
                                             </div>
@@ -561,7 +588,7 @@
 
             if (!canAttempt) {
                 if (form) {
-                    form.querySelectorAll('input').forEach(function (i) { i.disabled = true; });
+                    form.querySelectorAll('input, textarea.quiz-essay-textarea').forEach(function (i) { i.disabled = true; });
                     if (submitBtn) {
                         submitBtn.disabled = true;
                         submitBtn.className = 'btn btn-secondary btn-lg px-5 disabled';
@@ -579,7 +606,7 @@
                 isExpired = true;
 
                 if (form) {
-                    form.querySelectorAll('input[type="radio"]').forEach(function (i) { i.disabled = true; });
+                    form.querySelectorAll('input[type="radio"], textarea.quiz-essay-textarea').forEach(function (i) { i.disabled = true; });
                 }
                 if (submitBtn) {
                     submitBtn.disabled = true;
@@ -635,49 +662,78 @@
                 var tokenInput = form.querySelector('input[name="__RequestVerificationToken"]');
 
                 if (attemptId && saveUrl && tokenInput) {
+                    function dispatchAutoSave(payload) {
+                        if (isExpired) return;
+                        if (saveStatusEl) {
+                            saveStatusEl.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i>Saving answer...';
+                        }
+
+                        fetch(saveUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+                            body: payload.toString(),
+                            keepalive: true
+                        })
+                        .then(function (resp) {
+                            return resp.json().then(function (data) { return { status: resp.status, data: data }; });
+                        })
+                        .then(function (res) {
+                            if (res.data && res.data.expired) {
+                                lockQuizSubmission(res.data.message, res.data.redirectUrl);
+                                return;
+                            }
+                            if (res.data && res.data.success) {
+                                if (saveStatusEl) {
+                                    saveStatusEl.innerHTML = '<i class="bi bi-cloud-check-fill text-success me-1"></i>All changes saved';
+                                }
+                            } else if (saveStatusEl) {
+                                saveStatusEl.innerHTML = '<i class="bi bi-exclamation-circle text-warning me-1"></i>Could not auto-save';
+                            }
+                        })
+                        .catch(function () {
+                            if (saveStatusEl) {
+                                saveStatusEl.innerHTML = '<i class="bi bi-wifi-off text-warning me-1"></i>Offline — answer stays entered locally';
+                            }
+                        });
+                    }
+
                     form.querySelectorAll('.quiz-answer-radio').forEach(function (radio) {
                         radio.addEventListener('change', function () {
                             if (isExpired || !this.checked) return;
 
-                            var questionId = this.dataset.questionId;
-                            var optionId = this.value;
-                            if (saveStatusEl) {
-                                saveStatusEl.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i>Saving answer...';
-                            }
-
                             var payload = new URLSearchParams();
                             payload.append('__RequestVerificationToken', tokenInput.value);
                             payload.append('attemptId', attemptId);
-                            payload.append('questionId', questionId);
-                            payload.append('optionId', optionId);
+                            payload.append('questionId', this.dataset.questionId);
+                            payload.append('optionId', this.value);
+                            dispatchAutoSave(payload);
+                        });
+                    });
 
-                            fetch(saveUrl, {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
-                                body: payload.toString(),
-                                keepalive: true
-                            })
-                            .then(function (resp) {
-                                return resp.json().then(function (data) { return { status: resp.status, data: data }; });
-                            })
-                            .then(function (res) {
-                                if (res.data && res.data.expired) {
-                                    lockQuizSubmission(res.data.message, res.data.redirectUrl);
-                                    return;
-                                }
-                                if (res.data && res.data.success) {
-                                    if (saveStatusEl) {
-                                        saveStatusEl.innerHTML = '<i class="bi bi-cloud-check-fill text-success me-1"></i>All changes saved';
-                                    }
-                                } else if (saveStatusEl) {
-                                    saveStatusEl.innerHTML = '<i class="bi bi-exclamation-circle text-warning me-1"></i>Could not auto-save';
-                                }
-                            })
-                            .catch(function () {
-                                if (saveStatusEl) {
-                                    saveStatusEl.innerHTML = '<i class="bi bi-wifi-off text-warning me-1"></i>Offline — answer stays selected locally';
-                                }
-                            });
+                    form.querySelectorAll('.quiz-essay-textarea').forEach(function (textarea) {
+                        var debounceTimer = null;
+                        function saveEssay() {
+                            if (isExpired) return;
+                            var payload = new URLSearchParams();
+                            payload.append('__RequestVerificationToken', tokenInput.value);
+                            payload.append('attemptId', attemptId);
+                            payload.append('questionId', textarea.dataset.questionId);
+                            payload.append('answerText', textarea.value);
+                            dispatchAutoSave(payload);
+                        }
+
+                        textarea.addEventListener('input', function () {
+                            if (isExpired) return;
+                            if (saveStatusEl) {
+                                saveStatusEl.innerHTML = '<i class="bi bi-pencil me-1"></i>Unsaved essay edits...';
+                            }
+                            clearTimeout(debounceTimer);
+                            debounceTimer = setTimeout(saveEssay, 800);
+                        });
+
+                        textarea.addEventListener('change', function () {
+                            clearTimeout(debounceTimer);
+                            saveEssay();
                         });
                     });
                 }

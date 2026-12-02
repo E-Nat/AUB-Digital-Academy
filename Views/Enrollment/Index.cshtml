@@ -81,7 +81,7 @@
     </div>
 
     <!-- Student Selection & Filter Card -->
-    <div class="course-table-card mb-4 p-3 bg-white border rounded-3 shadow-sm">
+    <div class="course-table-card mb-4 p-3 bg-body border rounded-3 shadow-sm">
         <div class="row align-items-center g-3">
             <div class="col-md-3">
                 <label for="studentSelector" class="form-label small fw-bold text-secondary mb-1">
@@ -122,9 +122,9 @@
     @if (string.IsNullOrEmpty(Model.SelectedStudentId))
     {
         <!-- Empty System State -->
-        <div class="course-table-card text-center p-5 bg-white border rounded-3 shadow-sm">
+        <div class="course-table-card text-center p-5 bg-body border rounded-3 shadow-sm">
             <i class="bi bi-people fs-1 text-muted d-block mb-3 opacity-50"></i>
-            <h5 class="fw-bold text-dark mb-1">No Students Found</h5>
+            <h5 class="fw-bold text-body mb-1">No Students Found</h5>
             <p class="text-muted small mb-0">Register student accounts in User Management to manage course enrollments.</p>
         </div>
     }
@@ -168,11 +168,11 @@
         </div>
 
         <!-- Enrolled Courses Table Card -->
-        <div class="course-table-card bg-white border rounded-3 shadow-sm overflow-hidden mb-4">
-            <div class="p-3 border-bottom d-flex align-items-center justify-content-between bg-light">
+        <div class="course-table-card bg-body border rounded-3 shadow-sm overflow-hidden mb-4">
+            <div class="p-3 border-bottom d-flex align-items-center justify-content-between bg-body-tertiary">
                 <div class="d-flex align-items-center gap-2">
                     <i class="bi bi-collection-play-fill text-primary"></i>
-                    <h6 class="fw-bold mb-0 text-dark">Enrolled Courses</h6>
+                    <h6 class="fw-bold mb-0 text-body">Enrolled Courses</h6>
                     <span class="badge bg-primary rounded-pill">@Model.SelectedStudentEnrollmentCount</span>
                 </div>
             </div>
@@ -182,7 +182,7 @@
                 <!-- Clean Empty State -->
                 <div class="p-5 text-center">
                     <i class="bi bi-journal-x fs-1 d-block mb-3 text-secondary opacity-50"></i>
-                    <h5 class="fw-bold text-dark mb-1">This student is not enrolled in any courses yet.</h5>
+                    <h5 class="fw-bold text-body mb-1">This student is not enrolled in any courses yet.</h5>
                     <p class="text-muted small mb-3">Assign this student to academic courses to begin their curriculum tracking.</p>
                     <button class="btn btn-primary-aub btn-sm shadow-sm" data-bs-toggle="modal" data-bs-target="#enrollCourseModal" type="button">
                         <i class="bi bi-plus-lg me-1"></i> Enroll in Course
@@ -193,7 +193,7 @@
             {
                 <div class="table-responsive">
                     <table class="table course-table mb-0 align-middle">
-                        <thead class="table-light">
+                        <thead>
                             <tr>
                                 <th style="min-width: 260px;">Course</th>
                                 <th>Instructor</th>
@@ -209,11 +209,11 @@
                                 <tr>
                                     <td>
                                         <div class="d-flex align-items-center gap-2">
-                                            <div class="course-icon-box bg-light text-primary border rounded-2 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
+                                            <div class="course-icon-box bg-body-tertiary text-primary border rounded-2 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
                                                 <i class="bi bi-book"></i>
                                             </div>
                                             <div>
-                                                <div class="fw-bold text-dark">@enrollment.CourseTitle</div>
+                                                <div class="fw-bold text-body">@enrollment.CourseTitle</div>
                                                 <span class="badge bg-secondary-subtle text-secondary font-monospace" style="font-size: 0.75rem;">@enrollment.CourseCode</span>
                                             </div>
                                         </div>
@@ -221,15 +221,15 @@
                                     <td>
                                         <div class="d-flex align-items-center gap-2">
                                             <i class="bi bi-person-video3 text-muted"></i>
-                                            <span class="small fw-medium text-dark">@enrollment.TeacherName</span>
+                                            <span class="small fw-medium text-body">@enrollment.TeacherName</span>
                                         </div>
                                     </td>
                                     <td>
-                                        <div class="small text-dark">@enrollment.MajorName</div>
+                                        <div class="small text-body">@enrollment.MajorName</div>
                                         <small class="text-muted">@enrollment.SemesterName</small>
                                     </td>
                                     <td>
-                                        <span class="small text-dark">@enrollment.EnrolledAt.ToString("MMM dd, yyyy")</span>
+                                        <span class="small text-body">@enrollment.EnrolledAt.ToString("MMM dd, yyyy")</span>
                                     </td>
                                     <td>
                                         @if (enrollment.HasLearningActivity)
@@ -240,7 +240,7 @@
                                         }
                                         else
                                         {
-                                            <span class="badge bg-light text-secondary border d-inline-flex align-items-center gap-1">
+                                            <span class="badge bg-body-tertiary text-secondary border d-inline-flex align-items-center gap-1">
                                                 <i class="bi bi-dash-circle"></i> No Activity Yet
                                             </span>
                                         }

@@ -41,6 +41,13 @@ public class ApplicationDbContext : IdentityDbContext<User>
     public DbSet<CourseAssistant> CourseAssistants { get; set; }
     public DbSet<TelegramVerificationRequest> TelegramVerificationRequests { get; set; }
     public DbSet<TelegramLinkToken> TelegramLinkTokens { get; set; }
+    public DbSet<LoginHistory> LoginHistories { get; set; }
+    public DbSet<CourseSchedule> CourseSchedules { get; set; }
+    public DbSet<StudentInvoice> StudentInvoices { get; set; }
+    public DbSet<PaymentTransaction> PaymentTransactions { get; set; }
+    public DbSet<PayrollRecord> PayrollRecords { get; set; }
+    public DbSet<SystemSetting> SystemSettings { get; set; }
+    public DbSet<SystemLookupItem> SystemLookupItems { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -328,6 +335,11 @@ public class ApplicationDbContext : IdentityDbContext<User>
         {
             entity.HasIndex(cp => new { cp.StudentId, cp.CourseItemId }).IsUnique();
 
+            entity.HasOne(cp => cp.Student)
+                .WithMany()
+                .HasForeignKey(cp => cp.StudentId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             entity.HasOne(cp => cp.CourseItem)
                 .WithMany(ci => ci.Progress)
                 .HasForeignKey(cp => cp.CourseItemId)
@@ -348,6 +360,11 @@ public class ApplicationDbContext : IdentityDbContext<User>
                 .WithMany(u => u.QuizSubmissions)
                 .HasForeignKey(qs => qs.StudentId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(qs => qs.GradedBy)
+                .WithMany()
+                .HasForeignKey(qs => qs.GradedById)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         // QuizAttempt
@@ -500,6 +517,114 @@ public class ApplicationDbContext : IdentityDbContext<User>
                 .WithMany(u => u.AssistedCourses)
                 .HasForeignKey(ca => ca.AssistantId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // LoginHistory
+        builder.Entity<LoginHistory>(entity =>
+        {
+            var utcConverter = new ValueConverter<DateTime, DateTime>(
+                v => v.Kind == DateTimeKind.Utc ? v : DateTime.SpecifyKind(v, DateTimeKind.Utc),
+                v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
+            entity.Property(lh => lh.AttemptedAtUtc)
+                .HasConversion(utcConverter);
+
+            entity.HasIndex(lh => lh.AttemptedAtUtc);
+            entity.HasIndex(lh => new { lh.UserId, lh.AttemptedAtUtc });
+            entity.HasIndex(lh => new { lh.IsSuccess, lh.AttemptedAtUtc });
+
+            entity.HasOne(lh => lh.User)
+                .WithMany()
+                .HasForeignKey(lh => lh.UserId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // CourseSchedule
+        builder.Entity<CourseSchedule>(entity =>
+        {
+            entity.HasIndex(cs => new { cs.CourseId, cs.DayOfWeek, cs.StartTime });
+
+            entity.HasOne(cs => cs.Course)
+                .WithMany()
+                .HasForeignKey(cs => cs.CourseId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // StudentInvoice
+        builder.Entity<StudentInvoice>(entity =>
+        {
+            entity.HasIndex(i => i.InvoiceNumber).IsUnique();
+            entity.HasIndex(i => new { i.StudentId, i.SemesterId });
+
+            entity.HasOne(i => i.Student)
+                .WithMany()
+                .HasForeignKey(i => i.StudentId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(i => i.Semester)
+                .WithMany()
+                .HasForeignKey(i => i.SemesterId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(i => i.CreatedBy)
+                .WithMany()
+                .HasForeignKey(i => i.CreatedById)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // PaymentTransaction
+        builder.Entity<PaymentTransaction>(entity =>
+        {
+            entity.HasIndex(p => p.ReferenceNumber).IsUnique();
+            entity.HasIndex(p => p.PaidAtUtc);
+
+            entity.HasOne(p => p.Student)
+                .WithMany()
+                .HasForeignKey(p => p.StudentId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(p => p.StudentInvoice)
+                .WithMany(i => i.Payments)
+                .HasForeignKey(p => p.StudentInvoiceId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(p => p.RecordedBy)
+                .WithMany()
+                .HasForeignKey(p => p.RecordedById)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // PayrollRecord
+        builder.Entity<PayrollRecord>(entity =>
+        {
+            entity.HasIndex(pr => new { pr.StaffUserId, pr.PeriodYear, pr.PeriodMonth }).IsUnique();
+
+            entity.HasOne(pr => pr.StaffUser)
+                .WithMany()
+                .HasForeignKey(pr => pr.StaffUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(pr => pr.ProcessedBy)
+                .WithMany()
+                .HasForeignKey(pr => pr.ProcessedById)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // SystemSetting
+        builder.Entity<SystemSetting>(entity =>
+        {
+            entity.HasIndex(s => s.SettingKey).IsUnique();
+
+            entity.HasOne(s => s.UpdatedBy)
+                .WithMany()
+                .HasForeignKey(s => s.UpdatedById)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // SystemLookupItem
+        builder.Entity<SystemLookupItem>(entity =>
+        {
+            entity.HasIndex(l => new { l.GroupName, l.Code }).IsUnique();
         });
     }
 }

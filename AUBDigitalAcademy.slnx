@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/tests/">
+    <Project Path="tests/AUBDigitalAcademy.Tests/AUBDigitalAcademy.Tests.csproj" />
+  </Folder>
+  <Project Path="AUBDigitalAcademy.csproj" />
+</Solution>

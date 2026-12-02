@@ -14,7 +14,7 @@
                     <li class="breadcrumb-item active" aria-current="page">Announcements</li>
                 </ol>
             </nav>
-            <h1 class="h3 fw-bold text-dark mb-0 d-flex align-items-center gap-2">
+            <h1 class="h3 fw-bold text-body mb-0 d-flex align-items-center gap-2">
                 <i class="bi bi-megaphone-fill text-warning"></i>
                 <span>Announcements</span>
                 <span class="badge bg-secondary-subtle text-secondary rounded-pill fs-6">@Model.Count</span>
@@ -29,9 +29,9 @@
 
     @if (Model.Count == 0)
     {
-        <div class="card border rounded-3 p-5 text-center text-muted shadow-sm bg-white">
+        <div class="card border rounded-3 p-5 text-center text-muted shadow-sm bg-body">
             <i class="bi bi-megaphone fs-1 d-block mb-3 text-secondary opacity-50"></i>
-            <h5 class="fw-bold text-dark">No Announcements Found</h5>
+            <h5 class="fw-bold text-body">No Announcements Found</h5>
             <p class="small text-muted mb-0">No active announcements are currently posted for your academic account.</p>
         </div>
     }
@@ -40,7 +40,7 @@
         <div class="d-flex flex-column gap-3">
             @foreach (var ann in Model)
             {
-                <div class="card border rounded-3 p-4 shadow-sm @(ann.IsPinned ? "border-warning bg-warning bg-opacity-10" : "bg-white")">
+                <div class="card border rounded-3 p-4 shadow-sm @(ann.IsPinned ? "border-warning bg-warning bg-opacity-10" : "bg-body")">
                     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
                         <div class="d-flex align-items-center gap-2 flex-wrap">
                             @if (ann.Scope == AUBDigitalAcademy.Models.Enums.AnnouncementScope.Global)
@@ -68,13 +68,13 @@
                             <form asp-controller="Notification" asp-action="DeleteAnnouncement" method="post" onsubmit="return confirm('Are you sure you want to delete this announcement?');" class="d-inline">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="id" value="@ann.Id" />
-                                <button type="submit" class="btn btn-sm btn-outline-danger border-0 py-1 px-2" title="Delete Announcement">
+                                <button type="submit" class="btn btn-sm btn-outline-danger border-0 py-1 px-2" title="Delete Announcement" aria-label="Delete announcement @ann.Title">
                                     <i class="bi bi-trash"></i>
                                 </button>
                             </form>
                         }
                     </div>
-                    <h5 class="fw-bold text-dark mb-2">@ann.Title</h5>
+                    <h5 class="fw-bold text-body mb-2">@ann.Title</h5>
                     <div class="text-secondary small mb-0" style="white-space: pre-wrap;">@Html.Raw(HtmlSanitizer.SanitizeLessonHtml(ann.Content))</div>
                 </div>
             }

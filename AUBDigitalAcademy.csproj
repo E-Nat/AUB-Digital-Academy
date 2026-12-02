@@ -6,7 +6,12 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>aspnet-AUBDigitalAcademy-62097188-4958-4307-b448-d357f1e8fd15</UserSecretsId>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests\**</DefaultItemExcludes>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AUBDigitalAcademy.Tests" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="HtmlSanitizer" Version="11.0.26" />

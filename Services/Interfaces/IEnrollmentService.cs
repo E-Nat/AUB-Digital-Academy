@@ -48,4 +48,14 @@ public interface IEnrollmentService
     /// Checks if a student has any recorded learning progress, quiz submissions, or assignment submissions in a course.
     /// </summary>
     Task<bool> HasStudentLearningActivityAsync(string studentId, int courseId);
+
+    /// <summary>
+    /// Returns the subset of courseIds in which the student has any recorded learning activity, in a single batched query.
+    /// </summary>
+    Task<HashSet<int>> GetActiveCourseIdsForStudentAsync(string studentId, IReadOnlyCollection<int> courseIds);
+
+    /// <summary>
+    /// Returns the subset of studentIds who have any recorded learning activity in the given course, in a single batched query.
+    /// </summary>
+    Task<HashSet<string>> GetActiveStudentIdsForCourseAsync(int courseId, IReadOnlyCollection<string> studentIds);
 }

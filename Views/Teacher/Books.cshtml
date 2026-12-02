@@ -1,4 +1,4 @@
-@model IEnumerable<AUBDigitalAcademy.Models.ViewModels.TeacherBookItemViewModel>
+﻿@model IEnumerable<AUBDigitalAcademy.Models.ViewModels.TeacherBookItemViewModel>
 @inject AUBDigitalAcademy.Services.Interfaces.IHtmlSanitizationService HtmlSanitizer
 @{
     ViewData["Title"] = "Books & Resources";
@@ -17,7 +17,7 @@
         </div>
     </div>
 
-    <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-body">
         <div class="card-body p-0">
             @if (Model != null && Model.Any())
             {
@@ -37,7 +37,7 @@
                             {
                                 <tr>
                                     <td class="ps-4">
-                                        <div class="fw-bold text-dark">@book.ItemTitle</div>
+                                        <div class="fw-bold text-body">@book.ItemTitle</div>
                                     </td>
                                     <td>
                                         <div class="fw-semibold text-primary">@book.CourseTitle</div>
@@ -73,7 +73,7 @@
             {
                 <div class="text-center p-5 text-muted">
                     <i class="bi bi-book fs-1 d-block mb-3 text-secondary"></i>
-                    <h4 class="fw-bold text-dark">No Resources Found</h4>
+                    <h4 class="fw-bold text-body">No Resources Found</h4>
                     <p class="text-secondary text-sm mb-0">No book or reference files attached to your courses yet.</p>
                 </div>
             }

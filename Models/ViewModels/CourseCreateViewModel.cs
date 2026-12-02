@@ -4,7 +4,15 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace AUBDigitalAcademy.Models.ViewModels;
 
-public class CourseCreateViewModel
+public interface ICourseDropdownOptions
+{
+    List<SelectListItem> MajorOptions { get; set; }
+    List<SelectListItem> SemesterOptions { get; set; }
+    List<SelectListItem> TeacherOptions { get; set; }
+    List<SelectListItem> CategoryOptions { get; set; }
+}
+
+public class CourseCreateViewModel : ICourseDropdownOptions
 {
     [Required(ErrorMessage = "Course code is required.")]
     [StringLength(20, ErrorMessage = "Course code cannot exceed 20 characters.")]

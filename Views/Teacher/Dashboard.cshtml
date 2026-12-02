@@ -1,4 +1,4 @@
-@model AUBDigitalAcademy.Models.ViewModels.TeacherDashboardViewModel
+﻿@model AUBDigitalAcademy.Models.ViewModels.TeacherDashboardViewModel
 @{
     ViewData["Title"] = "Teaching Overview";
     ViewData["ActivePage"] = "Dashboard";
@@ -113,9 +113,9 @@
                                     </div>
                                     <div class="attention-item-meta">
                                         <span><i class="bi bi-book me-1"></i>@item.CourseName</span>
-                                        <span>•</span>
+                                        <span>&bull;</span>
                                         <span class="text-danger fw-semibold">@item.PendingCount pending submissions</span>
-                                        <span>•</span>
+                                        <span>&bull;</span>
                                         <span>@item.DueDateFormatted</span>
                                     </div>
                                 </div>
@@ -146,52 +146,52 @@
                     <p class="dashboard-card-subtitle">Fast links to management views.</p>
                 </div>
                 <div class="d-flex flex-column gap-3 p-3">
-                    <a href="/Teacher/Courses" class="d-flex align-items-center justify-content-between p-3 rounded-3 border border-secondary border-opacity-10 text-decoration-none hover-shadow bg-light">
+                    <a href="/Teacher/Courses" class="d-flex align-items-center justify-content-between p-3 rounded-3 border border-secondary border-opacity-10 text-decoration-none hover-shadow bg-body-tertiary">
                         <div class="d-flex align-items-center gap-3">
                             <div class="bg-primary bg-opacity-10 text-primary p-2 rounded-3 fs-4">
                                 <i class="bi bi-journal-text"></i>
                             </div>
                             <div>
-                                <div class="fw-bold text-dark text-sm">My Courses</div>
+                                <div class="fw-bold text-body text-sm">My Courses</div>
                                 <small class="text-muted text-xs">View curriculum & rosters</small>
                             </div>
                         </div>
                         <i class="bi bi-chevron-right text-muted"></i>
                     </a>
 
-                    <a href="/Teacher/Grades" class="d-flex align-items-center justify-content-between p-3 rounded-3 border border-secondary border-opacity-10 text-decoration-none hover-shadow bg-light">
+                    <a href="/Teacher/Grades" class="d-flex align-items-center justify-content-between p-3 rounded-3 border border-secondary border-opacity-10 text-decoration-none hover-shadow bg-body-tertiary">
                         <div class="d-flex align-items-center gap-3">
                             <div class="bg-success bg-opacity-10 text-success p-2 rounded-3 fs-4">
                                 <i class="bi bi-clipboard-data"></i>
                             </div>
                             <div>
-                                <div class="fw-bold text-dark text-sm">Student Grades</div>
+                                <div class="fw-bold text-body text-sm">Student Grades</div>
                                 <small class="text-muted text-xs">View assignment & quiz scores</small>
                             </div>
                         </div>
                         <i class="bi bi-chevron-right text-muted"></i>
                     </a>
 
-                    <a href="/Teacher/Quizzes" class="d-flex align-items-center justify-content-between p-3 rounded-3 border border-secondary border-opacity-10 text-decoration-none hover-shadow bg-light">
+                    <a href="/Teacher/Quizzes" class="d-flex align-items-center justify-content-between p-3 rounded-3 border border-secondary border-opacity-10 text-decoration-none hover-shadow bg-body-tertiary">
                         <div class="d-flex align-items-center gap-3">
                             <div class="bg-info bg-opacity-10 text-info p-2 rounded-3 fs-4">
                                 <i class="bi bi-patch-question"></i>
                             </div>
                             <div>
-                                <div class="fw-bold text-dark text-sm">Quizzes Overview</div>
+                                <div class="fw-bold text-body text-sm">Quizzes Overview</div>
                                 <small class="text-muted text-xs">Check quiz attempt statistics</small>
                             </div>
                         </div>
                         <i class="bi bi-chevron-right text-muted"></i>
                     </a>
 
-                    <a href="/Teacher/Books" class="d-flex align-items-center justify-content-between p-3 rounded-3 border border-secondary border-opacity-10 text-decoration-none hover-shadow bg-light">
+                    <a href="/Teacher/Books" class="d-flex align-items-center justify-content-between p-3 rounded-3 border border-secondary border-opacity-10 text-decoration-none hover-shadow bg-body-tertiary">
                         <div class="d-flex align-items-center gap-3">
                             <div class="bg-warning bg-opacity-10 text-warning p-2 rounded-3 fs-4">
                                 <i class="bi bi-book"></i>
                             </div>
                             <div>
-                                <div class="fw-bold text-dark text-sm">Learning Resources</div>
+                                <div class="fw-bold text-body text-sm">Learning Resources</div>
                                 <small class="text-muted text-xs">Books & attached files</small>
                             </div>
                         </div>
@@ -218,7 +218,7 @@
                 @foreach (var course in Model.Courses)
                 {
                     <div class="col-12 col-md-6 col-lg-4">
-                        <div class="teacher-course-card border border-secondary border-opacity-10 rounded-4 p-4 shadow-sm bg-white h-100 d-flex flex-column">
+                        <div class="teacher-course-card border border-secondary border-opacity-10 rounded-4 p-4 shadow-sm bg-body h-100 d-flex flex-column">
                             <div class="d-flex justify-content-between align-items-start mb-3">
                                 <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-3 py-1 font-semibold text-xs">
                                     @course.Code
@@ -227,9 +227,9 @@
                                     @course.StatusDisplay
                                 </span>
                             </div>
-                            <h3 class="fw-bold text-dark fs-5 mb-2">@course.Title</h3>
+                            <h3 class="fw-bold text-body fs-5 mb-2">@course.Title</h3>
                             <div class="text-muted text-xs mb-4">
-                                <span><i class="bi bi-bookmark me-1"></i>@course.MajorName</span> • 
+                                <span><i class="bi bi-bookmark me-1"></i>@course.MajorName</span> &bull;
                                 <span><i class="bi bi-calendar3 me-1"></i>@course.SemesterName</span>
                             </div>
                             <div class="row g-2 mb-4 mt-auto pt-3 border-top border-secondary border-opacity-10 text-muted text-xs">

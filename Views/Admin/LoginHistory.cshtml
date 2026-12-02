@@ -1,0 +1,219 @@
+@model AUBDigitalAcademy.Models.ViewModels.AdminLoginHistoryViewModel
+@{
+    ViewData["Title"] = "Login Audit History";
+    ViewData["ActivePage"] = "LoginHistory";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+}
+
+<div class="container-fluid p-0">
+    <!-- Page Header -->
+    <div class="admin-page-header">
+        <div>
+            <h1 class="admin-page-title">Login Audit History</h1>
+            <p class="admin-page-subtitle">Security audit log of authentication attempts across Web, Google OAuth, Telegram 2FA, and API endpoints.</p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-body-tertiary text-body border px-3 py-2">
+                <i class="bi bi-shield-check text-primary me-1"></i>
+                Audit Log Active
+            </span>
+        </div>
+    </div>
+
+    <!-- Metric Summary Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3 col-6">
+            <div class="card border-0 shadow-sm rounded-3 p-3 bg-body">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="rounded-3 bg-primary bg-opacity-10 text-primary p-2 px-3">
+                        <i class="bi bi-journal-text fs-4"></i>
+                    </div>
+                    <div>
+                        <div class="text-xs text-muted fw-semibold">Total Recorded</div>
+                        <div class="fs-4 fw-bold text-body">@Model.TotalAttemptsCount</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card border-0 shadow-sm rounded-3 p-3 bg-body">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="rounded-3 bg-success bg-opacity-10 text-success p-2 px-3">
+                        <i class="bi bi-check-circle-fill fs-4"></i>
+                    </div>
+                    <div>
+                        <div class="text-xs text-muted fw-semibold">Successful Logins</div>
+                        <div class="fs-4 fw-bold text-success">@Model.SuccessfulLoginsCount</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card border-0 shadow-sm rounded-3 p-3 bg-body">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="rounded-3 bg-danger bg-opacity-10 text-danger p-2 px-3">
+                        <i class="bi bi-shield-exclamation fs-4"></i>
+                    </div>
+                    <div>
+                        <div class="text-xs text-muted fw-semibold">Failed Attempts</div>
+                        <div class="fs-4 fw-bold text-danger">@Model.FailedAttemptsCount</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card border-0 shadow-sm rounded-3 p-3 bg-body">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="rounded-3 bg-info bg-opacity-10 text-info p-2 px-3">
+                        <i class="bi bi-clock-history fs-4"></i>
+                    </div>
+                    <div>
+                        <div class="text-xs text-muted fw-semibold">Last 24 Hours</div>
+                        <div class="fs-4 fw-bold text-body">@Model.Last24HoursCount</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Search & Filter Bar -->
+    <div class="card border-0 shadow-sm rounded-3 p-3 bg-body mb-4">
+        <form asp-controller="Admin" asp-action="LoginHistory" method="get" class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label text-xs fw-semibold text-body mb-1" for="loginAuditSearch">Search User, Identifier, IP, or Status</label>
+                <input type="text" id="loginAuditSearch" name="search" value="@Model.Search" class="form-control form-control-sm" placeholder="Name, email, student ID, IP address..." />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label text-xs fw-semibold text-body mb-1" for="loginAuditOutcome">Outcome</label>
+                <select id="loginAuditOutcome" name="isSuccess" class="form-select form-select-sm">
+                    <option value="">All Outcomes</option>
+                    <option value="true" selected="@(Model.IsSuccess == true ? "selected" : null)">Success Only</option>
+                    <option value="false" selected="@(Model.IsSuccess == false ? "selected" : null)">Failed Only</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label text-xs fw-semibold text-body mb-1" for="loginAuditMethod">Method</label>
+                <select id="loginAuditMethod" name="method" class="form-select form-select-sm">
+                    <option value="">All Methods</option>
+                    @foreach (var m in Model.AvailableMethods)
+                    {
+                        <option value="@m" selected="@(string.Equals(Model.Method, m, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">@m</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
+                    <i class="bi bi-funnel me-1"></i>Filter
+                </button>
+                <a asp-controller="Admin" asp-action="LoginHistory" class="btn btn-outline-secondary btn-sm" title="Reset filters" aria-label="Reset login audit filters">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Audit Table Card -->
+    <div class="card border-0 shadow-sm rounded-3 overflow-hidden bg-body">
+        <div class="card-body p-0">
+            @if (Model.Items.Any())
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 text-sm">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">Timestamp (UTC)</th>
+                                <th>Account / Attempted ID</th>
+                                <th>Method</th>
+                                <th>Outcome &amp; Status</th>
+                                <th>IP Address</th>
+                                <th class="pe-4">User Agent</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.Items)
+                            {
+                                <tr>
+                                    <td class="ps-4 text-nowrap">
+                                        <div class="fw-semibold text-body">@item.AttemptedAtUtc.ToString("MMM dd, yyyy")</div>
+                                        <div class="text-xs text-muted font-monospace">@item.AttemptedAtUtc.ToString("HH:mm:ss") UTC</div>
+                                    </td>
+                                    <td>
+                                        <div class="fw-bold text-body">@item.UserDisplayName</div>
+                                        <div class="text-xs text-muted">
+                                            Identifier: <code>@item.AttemptedIdentifier</code>
+                                            @if (!string.IsNullOrEmpty(item.UserUniversityId))
+                                            {
+                                                <span class="ms-1">&bull; ID: @item.UserUniversityId</span>
+                                            }
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-body-tertiary text-body border rounded-pill px-2 py-1 text-xs">@item.LoginMethod</span>
+                                    </td>
+                                    <td>
+                                        @if (item.IsSuccess)
+                                        {
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1 text-xs">
+                                                <i class="bi bi-check-circle-fill me-1"></i>@item.Status
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2 py-1 text-xs">
+                                                <i class="bi bi-x-circle-fill me-1"></i>@item.Status
+                                            </span>
+                                            @if (!string.IsNullOrEmpty(item.FailureReason))
+                                            {
+                                                <div class="text-xs text-muted mt-1">@item.FailureReason</div>
+                                            }
+                                        }
+                                    </td>
+                                    <td>
+                                        <code class="text-xs text-body">@(item.IpAddress ?? "Unknown")</code>
+                                    </td>
+                                    <td class="pe-4">
+                                        <span class="text-xs text-muted d-inline-block text-truncate" style="max-width: 240px;" title="@item.UserAgent">
+                                            @(string.IsNullOrWhiteSpace(item.UserAgent) ? "—" : item.UserAgent)
+                                        </span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="p-3 border-top bg-body">
+                    @{
+                        var pagination = new AUBDigitalAcademy.Models.ViewModels.PaginationViewModel
+                        {
+                            Page = Model.Page,
+                            PageSize = Model.PageSize,
+                            TotalCount = Model.FilteredTotalCount,
+                            Action = "LoginHistory",
+                            Controller = "Admin",
+                            ItemLabel = "audit records",
+                            RouteValues = new Dictionary<string, string?>
+                            {
+                                ["search"] = string.IsNullOrWhiteSpace(Model.Search) ? null : Model.Search,
+                                ["isSuccess"] = Model.IsSuccess?.ToString().ToLowerInvariant(),
+                                ["method"] = string.IsNullOrWhiteSpace(Model.Method) ? null : Model.Method
+                            }
+                        };
+                    }
+                    <partial name="_PaginationPartial" model="pagination" />
+                </div>
+            }
+            else
+            {
+                <div class="text-center p-5 text-muted">
+                    <i class="bi bi-shield-lock fs-1 d-block mb-3 text-secondary opacity-50"></i>
+                    <h5 class="fw-bold text-body mb-1">No Login Audit Records Found</h5>
+                    <p class="small mb-0">No authentication attempts match the current search or filter criteria.</p>
+                </div>
+            }
+        </div>
+    </div>
+</div>

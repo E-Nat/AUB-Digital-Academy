@@ -1,4 +1,4 @@
-@model IEnumerable<AUBDigitalAcademy.Models.ViewModels.TeacherQuizItemViewModel>
+﻿@model IEnumerable<AUBDigitalAcademy.Models.ViewModels.TeacherQuizItemViewModel>
 @{
     ViewData["Title"] = "Quizzes Overview";
     ViewData["ActivePage"] = "Quizzes";
@@ -16,7 +16,7 @@
         </div>
     </div>
 
-    <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-body">
         <div class="card-body p-0">
             @if (Model != null && Model.Any())
             {
@@ -31,7 +31,8 @@
                                 <th>Passing Score</th>
                                 <th>Student Attempts</th>
                                 <th>Average Score</th>
-                                <th class="pe-4">Status</th>
+                                <th>Status</th>
+                                <th class="pe-4 text-end">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -39,17 +40,29 @@
                             {
                                 <tr>
                                     <td class="ps-4">
-                                        <div class="fw-bold text-dark">@quiz.QuizTitle</div>
+                                        <div class="fw-bold text-body">@quiz.QuizTitle</div>
+                                        @if (quiz.HasEssayQuestions)
+                                        {
+                                            <span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill text-xs mt-1">
+                                                <i class="bi bi-textarea-t me-1"></i>Includes Essays
+                                            </span>
+                                        }
                                     </td>
                                     <td>
                                         <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-25 py-1 text-xs">@quiz.CourseCode</span>
                                         <div class="text-muted text-xs mt-1">@quiz.CourseTitle</div>
                                     </td>
-                                    <td><span class="fw-semibold text-dark">@quiz.QuestionCount</span> Qs</td>
-                                    <td><span class="fw-semibold text-dark">@quiz.TimeLimitMinutes</span> mins</td>
-                                    <td><span class="fw-semibold text-dark">@quiz.PassingScore%</span></td>
+                                    <td><span class="fw-semibold text-body">@quiz.QuestionCount</span> Qs</td>
+                                    <td><span class="fw-semibold text-body">@quiz.TimeLimitMinutes</span> mins</td>
+                                    <td><span class="fw-semibold text-body">@quiz.PassingScore%</span></td>
                                     <td>
-                                        <span class="fw-bold text-dark">@quiz.TotalAttempts</span> attempts
+                                        <span class="fw-bold text-body">@quiz.TotalAttempts</span> attempts
+                                        @if (quiz.PendingGradingCount > 0)
+                                        {
+                                            <div>
+                                                <span class="badge bg-warning text-dark rounded-pill text-xs mt-1">@quiz.PendingGradingCount Pending Grade</span>
+                                            </div>
+                                        }
                                     </td>
                                     <td>
                                         @if (quiz.TotalAttempts > 0)
@@ -61,7 +74,7 @@
                                             <span class="text-muted text-xs">No attempts</span>
                                         }
                                     </td>
-                                    <td class="pe-4">
+                                    <td>
                                         @if (quiz.IsPublished)
                                         {
                                             <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-3 py-1 text-xs">Published</span>
@@ -70,6 +83,11 @@
                                         {
                                             <span class="badge bg-secondary bg-opacity-10 text-secondary rounded-pill px-3 py-1 text-xs">Draft</span>
                                         }
+                                    </td>
+                                    <td class="pe-4 text-end">
+                                        <a href="/Teacher/QuizSubmissions?quizId=@quiz.QuizId" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                                            <i class="bi bi-clipboard-check me-1"></i>Submissions
+                                        </a>
                                     </td>
                                 </tr>
                             }
@@ -81,7 +99,7 @@
             {
                 <div class="text-center p-5 text-muted">
                     <i class="bi bi-patch-question fs-1 d-block mb-3 text-secondary"></i>
-                    <h4 class="fw-bold text-dark">No Quizzes Found</h4>
+                    <h4 class="fw-bold text-body">No Quizzes Found</h4>
                     <p class="text-secondary text-sm mb-0">No quizzes have been created for your assigned courses yet.</p>
                 </div>
             }

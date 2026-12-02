@@ -17,51 +17,12 @@ builder.Services.AddDataProtection()
     .PersistKeysToFileSystem(new DirectoryInfo(keysFolder))
     .SetApplicationName("AUBDigitalAcademy");
 
-bool isInitTestDbOnly = args.Contains("--init-test-db");
-bool isEnrollmentTestMode = isInitTestDbOnly ||
-                            args.Contains("--test-enrollment-ui") ||
-                            args.Contains("--test-enrollment-backend") ||
-                            args.Contains("--test-student-progress") ||
-                            args.Contains("--test-quiz") ||
-                            args.Contains("--test-teacher-portal") ||
-                            args.Contains("--test-phase4") ||
-                            args.Contains("--test-navigation-phase1") ||
-                            args.Contains("--test-navigation-phase2") ||
-                            args.Contains("--test-academic-lookups") ||
-                            args.Contains("--test-video-tracking") ||
-                            args.Contains("--test-course-access-modes") ||
-                            args.Contains("--test-lesson-discussions") ||
-                            args.Contains("--test-notifications-announcements");
-
 // Add services to the container.
-string connectionString;
-if (isEnrollmentTestMode)
+builder.Services.AddDbContext<ApplicationDbContext>((sp, options) =>
 {
-    var testConnectionString = builder.Configuration.GetConnectionString("TestConnection");
-    if (string.IsNullOrWhiteSpace(testConnectionString))
-    {
-        testConnectionString = builder.Configuration["TEST_DB_CONNECTION"];
-    }
-
-    var guardResult = TestDatabaseGuard.EnsureSafeTestConnection(testConnectionString, builder.Environment);
-    if (!guardResult.IsValid)
-    {
-        Console.Error.WriteLine($"[TEST GUARD BLOCKED] {guardResult.DiagnosticMessage}");
-        Environment.ExitCode = 1;
-        return;
-    }
-
-    Console.WriteLine($"[TEST GUARD] {guardResult.DiagnosticMessage}");
-    connectionString = testConnectionString!;
-}
-else
-{
-    connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    var config = sp.GetRequiredService<IConfiguration>();
+    var connectionString = config.GetConnectionString("DefaultConnection")
         ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
-}
-
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-{
     options.UseSqlServer(connectionString);
 });
 
@@ -207,9 +168,23 @@ builder.Services.AddHttpClient<AUBDigitalAcademy.Services.Interfaces.ITelegramSe
 .AddLogger<AUBDigitalAcademy.Services.Implementations.TelegramHttpClientLogger>(wrapHandlersPipeline: true);
 builder.Services.AddSingleton<AUBDigitalAcademy.Services.Interfaces.IHtmlSanitizationService, AUBDigitalAcademy.Services.Implementations.HtmlSanitizationService>();
 builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.ICourseService, AUBDigitalAcademy.Services.Implementations.CourseService>();
-builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.ICurriculumService, AUBDigitalAcademy.Services.Implementations.CurriculumService>();
+builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IAcademicLookupService, AUBDigitalAcademy.Services.Implementations.AcademicLookupService>();
+builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.ICurriculumAuthoringService, AUBDigitalAcademy.Services.Implementations.CurriculumAuthoringService>();
+builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IStudentLearningService, AUBDigitalAcademy.Services.Implementations.StudentLearningService>();
+builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IQuizService, AUBDigitalAcademy.Services.Implementations.QuizService>();
+builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IAssignmentService, AUBDigitalAcademy.Services.Implementations.AssignmentService>();
+builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IGradebookService, AUBDigitalAcademy.Services.Implementations.GradebookService>();
+builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.ICurriculumService>(sp =>
+    new AUBDigitalAcademy.Services.Implementations.CurriculumService(
+        sp.GetRequiredService<AUBDigitalAcademy.Services.Interfaces.ICurriculumAuthoringService>(),
+        sp.GetRequiredService<AUBDigitalAcademy.Services.Interfaces.IQuizService>(),
+        sp.GetRequiredService<AUBDigitalAcademy.Services.Interfaces.IAssignmentService>(),
+        sp.GetRequiredService<AUBDigitalAcademy.Services.Interfaces.IStudentLearningService>(),
+        sp.GetRequiredService<AUBDigitalAcademy.Services.Interfaces.IGradebookService>()));
 builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IEnrollmentService, AUBDigitalAcademy.Services.Implementations.EnrollmentService>();
 builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IUserService, AUBDigitalAcademy.Services.Implementations.UserService>();
+builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IAdminService, AUBDigitalAcademy.Services.Implementations.AdminService>();
+builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IAdminOperationsService, AUBDigitalAcademy.Services.Implementations.AdminOperationsService>();
 builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.ITeacherService, AUBDigitalAcademy.Services.Implementations.TeacherService>();
 builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IAssignmentStorageService, AUBDigitalAcademy.Services.Implementations.AssignmentStorageService>();
 builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IVideoStorageService, AUBDigitalAcademy.Services.Implementations.VideoStorageService>();
@@ -218,199 +193,28 @@ builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IAuthService, A
 builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IGoogleAuthService, AUBDigitalAcademy.Services.Implementations.GoogleAuthService>();
 builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.IDiscussionService, AUBDigitalAcademy.Services.Implementations.DiscussionService>();
 builder.Services.AddScoped<AUBDigitalAcademy.Services.Interfaces.INotificationService, AUBDigitalAcademy.Services.Implementations.NotificationService>();
-if (!isEnrollmentTestMode)
+if (!builder.Environment.IsEnvironment("Testing"))
 {
     builder.Services.AddHostedService<AUBDigitalAcademy.Services.Implementations.TelegramPollingService>();
 }
 
 await using var app = builder.Build();
 
-if (isEnrollmentTestMode)
+// Seed roles and default users
+using (var scope = app.Services.CreateScope())
 {
-    var initResult = await TestDatabaseInitializer.InitializeAsync(connectionString, app.Services);
-    if (!initResult.IsSuccess)
+    var services = scope.ServiceProvider;
+    try
     {
-        Console.Error.WriteLine($"[TEST INIT FAILED] {initResult.DiagnosticMessage}");
-        Environment.ExitCode = 1;
-        return;
+        bool isDevOrTest = app.Environment.IsDevelopment() ||
+                           app.Environment.IsEnvironment("Testing");
+        await SeedData.InitializeAsync(services, allowDevTaGrading: isDevOrTest);
     }
-
-    Console.WriteLine($"[TEST INIT] {initResult.DiagnosticMessage}");
-    if (isInitTestDbOnly)
+    catch (Exception ex)
     {
-        Environment.ExitCode = 0;
-        return;
+        var logger = services.GetRequiredService<ILogger<Program>>();
+        logger.LogError(ex, "An error occurred while seeding the database.");
     }
-}
-else
-{
-    // Seed roles and default users
-    using (var scope = app.Services.CreateScope())
-    {
-        var services = scope.ServiceProvider;
-        try
-        {
-            bool isDevOrTest = app.Environment.IsDevelopment() ||
-                               args.Any(a => a.StartsWith("--test-", StringComparison.OrdinalIgnoreCase));
-            await SeedData.InitializeAsync(services, allowDevTaGrading: isDevOrTest);
-        }
-        catch (Exception ex)
-        {
-            var logger = services.GetRequiredService<ILogger<Program>>();
-            logger.LogError(ex, "An error occurred while seeding the database.");
-        }
-    }
-}
-
-// Integration Test CLI Hooks
-if (args.Contains("--test-course-integration"))
-{
-    await CourseIntegrationTestRunner.RunTestsAsync(app.Services);
-    return;
-}
-
-if (args.Contains("--test-enrollment-ui"))
-{
-    Environment.ExitCode = await EnrollmentUiIntegrationTestRunner.RunTestsAsync(app.Services);
-    return;
-}
-
-if (args.Contains("--test-enrollment-backend"))
-{
-    Environment.ExitCode = await EnrollmentBackendTestRunner.RunTestsAsync(app.Services);
-    return;
-}
-
-if (args.Contains("--test-academic-lookups"))
-{
-    await AcademicLookupTestRunner.RunTestsAsync(app.Services);
-    return;
-}
-
-if (args.Contains("--test-video-tracking"))
-{
-    await VideoWatchTrackingTestRunner.RunTestsAsync(app.Services);
-    return;
-}
-
-if (args.Contains("--test-course-access-modes"))
-{
-    await CourseAccessModePrerequisitesTestRunner.RunTestsAsync(app.Services);
-    return;
-}
-
-if (args.Contains("--test-lesson-discussions"))
-{
-    await LessonDiscussionsIntegrationTestRunner.RunTestsAsync(app.Services);
-    return;
-}
-
-if (args.Contains("--test-notifications-announcements"))
-{
-    await NotificationAnnouncementIntegrationTestRunner.RunTestsAsync(app.Services);
-    return;
-}
-
-if (args.Contains("--test-student-progress"))
-{
-    await StudentProgressIntegrationTestRunner.RunTestsAsync(app.Services);
-    return;
-}
-
-if (args.Contains("--test-quiz"))
-{
-    await QuizIntegrationTestRunner.RunTestsAsync(app.Services);
-    return;
-}
-
-if (args.Contains("--test-user-management"))
-{
-    await UserManagementTestRunner.RunTestsAsync(app.Services);
-    return;
-}
-
-if (args.Contains("--test-teacher-portal"))
-{
-    await TeacherPortalTestRunner.RunTestsAsync(app.Services);
-    return;
-}
-
-if (args.Contains("--test-navigation-phase1"))
-{
-    await NavigationPhase1TestRunner.RunTestsAsync(app.Services);
-    return;
-}
-
-if (args.Contains("--test-navigation-phase2"))
-{
-    await NavigationPhase2TestRunner.RunTestsAsync(app.Services);
-    return;
-}
-
-if (args.Contains("--test-auth"))
-{
-    await AuthIntegrationTestRunner.RunTestsAsync(app.Services);
-    return;
-}
-
-if (args.Contains("--test-api-auth"))
-{
-    await ApiAuth2FaIntegrationTestRunner.RunTestsAsync(app.Services);
-    return;
-}
-
-if (args.Contains("--test-assistance-role"))
-{
-    await AssistanceIntegrationTestRunner.RunTestsAsync(app.Services);
-    return;
-}
-
-if (args.Contains("--test-phase4"))
-{
-    await StudentLearningAssessmentTestRunner.RunTestsAsync(app.Services);
-    return;
-}
-
-if (args.Contains("--test-registration-telegram"))
-{
-    await RegistrationTelegramIntegrationTestRunner.RunTestsAsync(app.Services);
-    return;
-}
-
-if (args.Contains("--test-registration-telegram-security"))
-{
-    await RegistrationTelegramSecurityTestRunner.RunTestsAsync(app.Services);
-    return;
-}
-
-if (args.Contains("--test-password-reset-security"))
-{
-    await PasswordResetSecurityTestRunner.RunTestsAsync(app.Services);
-    return;
-}
-
-if (args.Contains("--test-telegram-log-redaction"))
-{
-    await TelegramLogRedactionTestRunner.RunTestsAsync(app.Services);
-    return;
-}
-
-if (args.Contains("--test-stored-xss"))
-{
-    await StoredXssIntegrationTestRunner.RunTestsAsync(app.Services);
-    return;
-}
-
-if (args.Contains("--test-google-oauth-2fa"))
-{
-    await GoogleOAuth2FaIntegrationTestRunner.RunTestsAsync(app.Services);
-    return;
-}
-
-if (args.Contains("--test-google-linking-security"))
-{
-    await GoogleAccountLinkingSecurityTestRunner.RunTestsAsync(app.Services);
-    return;
 }
 
 if (args.Contains("--test-telegram-bot"))
@@ -566,3 +370,5 @@ static void LoadDotEnv()
         }
     }
 }
+
+public partial class Program { }

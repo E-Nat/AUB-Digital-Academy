@@ -1,4 +1,4 @@
-@model IEnumerable<AUBDigitalAcademy.Models.ViewModels.TeacherAssignmentItemViewModel>
+﻿@model IEnumerable<AUBDigitalAcademy.Models.ViewModels.TeacherAssignmentItemViewModel>
 @{
     ViewData["Title"] = "Course Assignments";
     ViewData["ActivePage"] = "Assignments";
@@ -24,7 +24,7 @@
         </div>
     }
 
-    <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-body">
         <div class="card-body p-0">
             @if (Model != null && Model.Any())
             {
@@ -46,7 +46,7 @@
                             {
                                 <tr>
                                     <td class="ps-4">
-                                        <div class="fw-bold text-dark">@item.Title</div>
+                                        <div class="fw-bold text-body">@item.Title</div>
                                         <small class="text-muted text-xs">@item.Instruction</small>
                                     </td>
                                     <td>
@@ -54,7 +54,7 @@
                                         <div class="text-muted text-xs mt-1">@item.CourseTitle</div>
                                     </td>
                                     <td>
-                                        <div class="fw-semibold">@item.DueDate.ToString("MMM dd, yyyy · HH:mm")</div>
+                                        <div class="fw-semibold">@item.DueDate.ToString("MMM dd, yyyy Â· HH:mm")</div>
                                         @if (item.IsPastDue)
                                         {
                                             <span class="badge bg-danger bg-opacity-10 text-danger text-xs">Past Due</span>
@@ -64,10 +64,10 @@
                                             <span class="badge bg-success bg-opacity-10 text-success text-xs">Active</span>
                                         }
                                     </td>
-                                    <td><span class="fw-semibold text-dark">@item.MaxScore</span> pts</td>
+                                    <td><span class="fw-semibold text-body">@item.MaxScore</span> pts</td>
                                     <td>
                                         <div class="d-flex align-items-center gap-2">
-                                            <span class="fw-bold text-dark">@item.TotalSubmissions</span> total
+                                            <span class="fw-bold text-body">@item.TotalSubmissions</span> total
                                             @if (item.PendingSubmissions > 0)
                                             {
                                                 <span class="badge bg-warning text-dark rounded-pill">@item.PendingSubmissions Pending</span>
@@ -92,7 +92,7 @@
             {
                 <div class="text-center p-5 text-muted">
                     <i class="bi bi-file-earmark-x fs-1 d-block mb-3 text-secondary"></i>
-                    <h4 class="fw-bold text-dark">No Assignments Found</h4>
+                    <h4 class="fw-bold text-body">No Assignments Found</h4>
                     <p class="text-secondary text-sm mb-0">No course assignments have been created for your courses yet.</p>
                 </div>
             }

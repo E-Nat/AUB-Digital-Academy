@@ -70,11 +70,11 @@
     }
 
     <!-- Main Table Card -->
-    <div class="course-table-card bg-white border rounded-3 shadow-sm overflow-hidden mb-4">
-        <div class="p-3 border-bottom d-flex align-items-center justify-content-between bg-light">
+    <div class="course-table-card bg-body border rounded-3 shadow-sm overflow-hidden mb-4">
+        <div class="p-3 border-bottom d-flex align-items-center justify-content-between bg-body-tertiary">
             <div class="d-flex align-items-center gap-2">
                 <i class="bi bi-people-fill text-primary"></i>
-                <h6 class="fw-bold mb-0 text-dark">Course Roster</h6>
+                <h6 class="fw-bold mb-0 text-body">Course Roster</h6>
                 <span class="badge bg-primary rounded-pill">@Model.TotalEnrollments</span>
             </div>
             @if (canManageCurriculum)
@@ -92,7 +92,7 @@
             <!-- Empty State -->
             <div class="p-5 text-center">
                 <i class="bi bi-person-x fs-1 d-block mb-3 text-secondary opacity-50"></i>
-                <h5 class="fw-bold text-dark mb-1">No students enrolled in this course yet.</h5>
+                <h5 class="fw-bold text-body mb-1">No students enrolled in this course yet.</h5>
                 <p class="text-muted small mb-3">Enroll students into this course to enable learning and progress tracking.</p>
                 @if (User.IsInRole("Admin"))
                 {
@@ -106,7 +106,7 @@
         {
             <div class="table-responsive">
                 <table class="table course-table mb-0 align-middle">
-                    <thead class="table-light">
+                    <thead>
                         <tr>
                             <th style="min-width: 240px;">Student</th>
                             <th>Student ID</th>
@@ -126,16 +126,16 @@
                                             @(string.IsNullOrEmpty(student.FullName) ? "S" : student.FullName.Substring(0, 1).ToUpper())
                                         </div>
                                         <div>
-                                            <div class="fw-bold text-dark">@student.FullName</div>
+                                            <div class="fw-bold text-body">@student.FullName</div>
                                             <small class="text-muted">@student.Email</small>
                                         </div>
                                     </div>
                                 </td>
                                 <td>
-                                    <span class="font-monospace text-dark small fw-medium">@(student.UniversityId ?? "N/A")</span>
+                                    <span class="font-monospace text-body small fw-medium">@(student.UniversityId ?? "N/A")</span>
                                 </td>
                                 <td>
-                                    <span class="small text-dark">@student.EnrolledAt.ToString("MMM dd, yyyy")</span>
+                                    <span class="small text-body">@student.EnrolledAt.ToString("MMM dd, yyyy")</span>
                                 </td>
                                 <td>
                                     @if (student.IsActive)
@@ -156,7 +156,7 @@
                                     }
                                     else
                                     {
-                                        <span class="badge bg-light text-secondary border d-inline-flex align-items-center gap-1">
+                                        <span class="badge bg-body-tertiary text-secondary border d-inline-flex align-items-center gap-1">
                                             <i class="bi bi-dash-circle"></i> No Activity Yet
                                         </span>
                                     }
@@ -165,7 +165,7 @@
                                     <div class="d-flex align-items-center justify-content-end gap-1">
                                         @if (User.IsInRole("Admin"))
                                         {
-                                            <a href="/Enrollment?studentId=@student.StudentId" class="btn btn-sm btn-outline-secondary p-1" title="Manage Student Enrollments">
+                                            <a href="/Enrollment?studentId=@student.StudentId" class="btn btn-sm btn-outline-secondary p-1" title="Manage Student Enrollments" aria-label="Manage enrollments for @student.FullName">
                                                 <i class="bi bi-person-gear"></i>
                                             </a>
                                             <button type="button" class="btn btn-sm btn-outline-danger p-1 remove-student-enrollment-btn"
@@ -174,7 +174,8 @@
                                                     data-course-title="@Model.CourseTitle"
                                                     data-student-name="@student.FullName"
                                                     data-student-id="@student.StudentId"
-                                                    title="Remove Enrollment">
+                                                    title="Remove Enrollment"
+                                                    aria-label="Remove @student.FullName from @Model.CourseTitle">
                                                 <i class="bi bi-trash"></i>
                                             </button>
                                         }
@@ -198,7 +199,7 @@
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content shadow-lg border-0">
                 <div class="modal-header border-bottom py-3 px-4">
-                    <h5 class="modal-title fw-bold text-dark mb-0" id="enrollStudentModalTitle">
+                    <h5 class="modal-title fw-bold text-body mb-0" id="enrollStudentModalTitle">
                         <i class="bi bi-person-plus-fill text-primary me-2"></i> Enroll Student in Course
                     </h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>

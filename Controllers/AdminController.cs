@@ -1,7 +1,8 @@
+using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using AUBDigitalAcademy.Data;
 using AUBDigitalAcademy.Models;
 using AUBDigitalAcademy.Models.Enums;
@@ -13,18 +14,49 @@ namespace AUBDigitalAcademy.Controllers;
 [Authorize(Roles = "Admin")]
 public class AdminController : Controller
 {
-    private readonly ApplicationDbContext? _context;
+    private readonly IAdminService? _adminService;
+    private readonly IAdminOperationsService? _operationsService;
     private readonly UserManager<User>? _userManager;
     private readonly IAssignmentStorageService? _storageService;
 
-    public AdminController(
-        ApplicationDbContext? context = null,
-        UserManager<User>? userManager = null,
-        IAssignmentStorageService? storageService = null)
+    public AdminController()
     {
-        _context = context;
+    }
+
+    public AdminController(
+        ApplicationDbContext context,
+        UserManager<User> userManager,
+        IAssignmentStorageService storageService)
+    {
+        _adminService = new AUBDigitalAcademy.Services.Implementations.AdminService(context);
+        _operationsService = new AUBDigitalAcademy.Services.Implementations.AdminOperationsService(context);
         _userManager = userManager;
         _storageService = storageService;
+    }
+
+    [ActivatorUtilitiesConstructor]
+    public AdminController(
+        IAdminService adminService,
+        IAdminOperationsService operationsService,
+        UserManager<User> userManager,
+        IAssignmentStorageService storageService)
+    {
+        _adminService = adminService;
+        _operationsService = operationsService;
+        _userManager = userManager;
+        _storageService = storageService;
+    }
+
+    private void ApplyOperationFeedback(AdminOperationResult result)
+    {
+        if (result.Success)
+        {
+            TempData["SuccessMessage"] = result.Message;
+        }
+        else
+        {
+            TempData["ErrorMessage"] = result.Message;
+        }
     }
 
     [HttpGet]
@@ -33,231 +65,16 @@ public class AdminController : Controller
         ViewData["Title"] = "Executive Command Center";
         ViewData["ActivePage"] = "Dashboard";
 
-        var model = new AdminDashboardViewModel
-        {
-            CurrentDateFormatted = DateTime.Now.ToString("MMMM d, yyyy"),
-            AdminFullName = User.Identity?.Name ?? "Administrator"
-        };
+        var fallbackName = User.Identity?.Name ?? "Administrator";
+        var currentUserId = _userManager?.GetUserId(User);
 
-        if (_userManager != null)
-        {
-            var currentUser = await _userManager.GetUserAsync(User);
-            if (currentUser != null && !string.IsNullOrWhiteSpace(currentUser.FullName))
+        var model = _adminService != null
+            ? await _adminService.GetDashboardAsync(currentUserId, fallbackName)
+            : new AdminDashboardViewModel
             {
-                model.AdminFullName = currentUser.FullName;
-            }
-
-            var students = await _userManager.GetUsersInRoleAsync("Student");
-            var teachers = await _userManager.GetUsersInRoleAsync("Teacher");
-            model.TotalStudents = students.Count;
-            model.TotalTeachers = teachers.Count;
-        }
-
-        if (_context != null)
-        {
-            // 1. Core KPIs
-            model.TotalCourses = await _context.Courses.CountAsync();
-            model.PublishedCourses = await _context.Courses.CountAsync(c => c.Status == CourseStatus.Published);
-            model.DraftCourses = model.TotalCourses - model.PublishedCourses;
-            model.TotalModules = await _context.Chapters.CountAsync();
-            model.TotalEnrollments = await _context.Enrollments.CountAsync();
-            model.TotalQuizzes = await _context.Quizzes.CountAsync();
-
-            // 2. Term Metadata
-            var currentSem = await _context.Semesters.AsNoTracking().FirstOrDefaultAsync(s => s.IsCurrent);
-            if (currentSem != null)
-            {
-                model.CurrentSemesterName = currentSem.Name;
-            }
-
-            // 3. Majors Distribution (for Donut Chart & Legend)
-            var majors = await _context.Majors
-                .AsNoTracking()
-                .Include(m => m.Courses)
-                    .ThenInclude(c => c.Enrollments)
-                .ToListAsync();
-
-            var colorPalette = new[] { "#2563EB", "#0891B2", "#D97706", "#16A34A", "#7C3AED", "#4F46E5" };
-            int totalMajorStudents = majors.Sum(m => m.Courses.Sum(c => c.Enrollments.Count));
-            int colorIdx = 0;
-
-            foreach (var m in majors)
-            {
-                int studentCount = m.Courses.Sum(c => c.Enrollments.Count);
-                int courseCount = m.Courses.Count;
-                double pct = totalMajorStudents > 0 ? Math.Round((double)studentCount / totalMajorStudents * 100, 1) : 0;
-
-                model.MajorsDistribution.Add(new MajorEnrollmentStatViewModel
-                {
-                    MajorName = m.Name,
-                    MajorCode = m.Code,
-                    StudentCount = studentCount,
-                    CourseCount = courseCount,
-                    Percentage = pct,
-                    ColorHex = colorPalette[colorIdx % colorPalette.Length]
-                });
-                colorIdx++;
-            }
-
-            // 4. Semesters Distribution (for Trend / Bar Chart)
-            var semesters = await _context.Semesters
-                .AsNoTracking()
-                .Include(s => s.Courses)
-                    .ThenInclude(c => c.Enrollments)
-                .OrderBy(s => s.StartDate)
-                .Take(6)
-                .ToListAsync();
-
-            foreach (var sem in semesters)
-            {
-                model.SemesterDistribution.Add(new SemesterCourseStatViewModel
-                {
-                    SemesterName = sem.Name,
-                    SemesterCode = sem.Code,
-                    CourseCount = sem.Courses.Count,
-                    EnrollmentCount = sem.Courses.Sum(c => c.Enrollments.Count),
-                    IsCurrent = sem.IsCurrent
-                });
-            }
-
-            // 5. Recent Student Enrollments (up to 5)
-            var recentEnrollmentsList = await _context.Enrollments
-                .AsNoTracking()
-                .Include(e => e.Student)
-                .Include(e => e.Course)
-                    .ThenInclude(c => c.Chapters)
-                        .ThenInclude(ch => ch.CourseItems)
-                .OrderByDescending(e => e.EnrolledAt)
-                .Take(5)
-                .ToListAsync();
-
-            var studentIds = recentEnrollmentsList.Select(e => e.StudentId).Distinct().ToList();
-            var progressRecords = await _context.CourseProgresses
-                .AsNoTracking()
-                .Where(cp => studentIds.Contains(cp.StudentId) && cp.IsCompleted && cp.CourseItem.Type == ItemType.Lesson)
-                .ToListAsync();
-
-            foreach (var e in recentEnrollmentsList)
-            {
-                int totalItems = e.Course?.Chapters.Sum(ch => ch.CourseItems.Count(ci => ci.Type == ItemType.Lesson)) ?? 0;
-                var courseItemIds = e.Course?.Chapters.SelectMany(ch => ch.CourseItems.Where(ci => ci.Type == ItemType.Lesson).Select(ci => ci.Id)).ToHashSet() ?? new HashSet<int>();
-                int completedItems = progressRecords.Count(cp => cp.StudentId == e.StudentId && courseItemIds.Contains(cp.CourseItemId));
-                int progPct = totalItems > 0 ? (int)Math.Round((double)completedItems / totalItems * 100) : 0;
-
-                model.RecentEnrollments.Add(new DashboardRecentEnrollmentViewModel
-                {
-                    EnrollmentId = e.Id,
-                    StudentId = e.StudentId,
-                    StudentName = e.Student?.FullName ?? "Student",
-                    UniversityId = e.Student?.UniversityId ?? "N/A",
-                    AvatarUrl = e.Student?.Avatar,
-                    CourseId = e.CourseId,
-                    CourseCode = e.Course?.Code ?? "AUB",
-                    CourseTitle = e.Course?.Title ?? "Course",
-                    EnrolledAt = e.EnrolledAt,
-                    ProgressPercentage = Math.Min(100, Math.Max(0, progPct)),
-                    Status = progPct >= 100 ? "Completed" : "Active"
-                });
-            }
-
-            // 6. Upcoming / Published Quizzes (up to 4)
-            var recentQuizzesList = await _context.Quizzes
-                .AsNoTracking()
-                .Include(q => q.CourseItem)
-                    .ThenInclude(ci => ci.Chapter)
-                        .ThenInclude(ch => ch.Course)
-                .Include(q => q.Questions)
-                .Where(q => q.IsPublished)
-                .OrderByDescending(q => q.Id)
-                .Take(4)
-                .ToListAsync();
-
-            foreach (var q in recentQuizzesList)
-            {
-                model.RecentQuizzes.Add(new DashboardQuizItemViewModel
-                {
-                    QuizId = q.Id,
-                    Title = q.CourseItem?.Title ?? "Course Quiz",
-                    CourseTitle = q.CourseItem?.Chapter?.Course?.Title ?? "Academic Course",
-                    CourseCode = q.CourseItem?.Chapter?.Course?.Code ?? "AUB",
-                    TimeLimitMinutes = q.TimeLimitMinutes,
-                    PassingScore = q.PassingScore,
-                    QuestionCount = q.Questions.Count,
-                    IsPublished = q.IsPublished
-                });
-            }
-
-            // 7. Real Recent Institutional Activity Log
-            var recentActivities = new List<DashboardActivityItemViewModel>();
-
-            foreach (var e in recentEnrollmentsList.Take(3))
-            {
-                recentActivities.Add(new DashboardActivityItemViewModel
-                {
-                    Title = $"Student Enrolled: {e.Student?.FullName ?? "Student"}",
-                    Description = $"Enrolled in {e.Course?.Code} - {e.Course?.Title}",
-                    Timestamp = e.EnrolledAt,
-                    IconClass = "bi-person-check-fill",
-                    IconColorClass = "icon-green"
-                });
-            }
-
-            var recentSubmissions = await _context.QuizSubmissions
-                .AsNoTracking()
-                .Include(qs => qs.Student)
-                .Include(qs => qs.Quiz)
-                    .ThenInclude(q => q.CourseItem)
-                .OrderByDescending(qs => qs.SubmittedAt)
-                .Take(3)
-                .ToListAsync();
-
-            foreach (var qs in recentSubmissions)
-            {
-                recentActivities.Add(new DashboardActivityItemViewModel
-                {
-                    Title = $"Quiz Completed: {qs.Student?.FullName ?? "Student"}",
-                    Description = $"Score: {qs.Score:F1}% on {qs.Quiz?.CourseItem?.Title ?? "Evaluation"} ({(qs.IsPassed ? "Passed" : "Did not pass")})",
-                    Timestamp = qs.SubmittedAt,
-                    IconClass = "bi-clipboard-check-fill",
-                    IconColorClass = "icon-purple"
-                });
-            }
-
-            var recentCreatedCourses = await _context.Courses
-                .AsNoTracking()
-                .Include(c => c.Teacher)
-                .OrderByDescending(c => c.CreatedAt)
-                .Take(2)
-                .ToListAsync();
-
-            foreach (var c in recentCreatedCourses)
-            {
-                recentActivities.Add(new DashboardActivityItemViewModel
-                {
-                    Title = $"Course Created: {c.Code}",
-                    Description = $"{c.Title} (Instructor: {c.Teacher?.FullName ?? "Faculty"})",
-                    Timestamp = c.CreatedAt,
-                    IconClass = "bi-journal-bookmark-fill",
-                    IconColorClass = "icon-cyan"
-                });
-            }
-
-            model.RecentActivities = recentActivities
-                .OrderByDescending(a => a.Timestamp)
-                .Take(6)
-                .Select(a =>
-                {
-                    var span = DateTime.UtcNow - a.Timestamp;
-                    if (span.TotalMinutes < 60)
-                        a.TimeAgo = $"{(int)Math.Max(1, span.TotalMinutes)}m ago";
-                    else if (span.TotalHours < 24)
-                        a.TimeAgo = $"{(int)span.TotalHours}h ago";
-                    else
-                        a.TimeAgo = $"{(int)span.TotalDays}d ago";
-                    return a;
-                })
-                .ToList();
-        }
+                CurrentDateFormatted = DateTime.Now.ToString("MMMM d, yyyy"),
+                AdminFullName = fallbackName
+            };
 
         return View(model);
     }
@@ -291,53 +108,14 @@ public class AdminController : Controller
     // ==========================================
 
     [HttpGet]
-    public async Task<IActionResult> Files()
+    public async Task<IActionResult> Files(int page = 1, int pageSize = 20)
     {
         ViewData["Title"] = "File Management";
         ViewData["ActivePage"] = "Files";
 
-        var viewModel = new AdminFileManagementViewModel();
-
-        if (_context != null)
-        {
-            var attachments = await _context.AssignmentAttachments
-                .AsNoTracking()
-                .Include(a => a.Submission)
-                    .ThenInclude(s => s.Student)
-                .Include(a => a.Submission)
-                    .ThenInclude(s => s.Assignment)
-                        .ThenInclude(a => a.CourseItem)
-                            .ThenInclude(ci => ci.Chapter)
-                                .ThenInclude(ch => ch.Course)
-                .Include(a => a.DeletedBy)
-                .Include(a => a.RestoredBy)
-                .OrderByDescending(a => a.UploadedAt)
-                .ToListAsync();
-
-            viewModel.Files = attachments.Select(a => new AdminFileItemViewModel
-            {
-                Id = a.Id,
-                SubmissionId = a.SubmissionId,
-                OriginalFileName = a.OriginalFileName,
-                StoragePath = a.StoragePath,
-                FileSizeBytes = a.FileSizeBytes,
-                ContentType = a.ContentType,
-                UploadedAt = a.UploadedAt,
-                StudentId = a.Submission?.StudentId ?? "",
-                StudentName = a.Submission?.Student?.FullName ?? a.Submission?.Student?.UserName ?? "Student",
-                StudentEmail = a.Submission?.Student?.Email ?? "",
-                AssignmentId = a.Submission?.AssignmentId ?? 0,
-                AssignmentTitle = a.Submission?.Assignment?.CourseItem?.Title ?? "Assignment",
-                CourseCode = a.Submission?.Assignment?.CourseItem?.Chapter?.Course?.Code ?? "",
-                CourseTitle = a.Submission?.Assignment?.CourseItem?.Chapter?.Course?.Title ?? "",
-                IsDeleted = a.IsDeleted,
-                DeletedAt = a.DeletedAt,
-                DeletedByName = a.DeletedBy?.FullName ?? a.DeletedBy?.UserName,
-                DeletionReason = a.DeletionReason,
-                RestoredAt = a.RestoredAt,
-                RestoredByName = a.RestoredBy?.FullName ?? a.RestoredBy?.UserName
-            }).ToList();
-        }
+        var viewModel = _adminService != null
+            ? await _adminService.GetFilesPagedAsync(page, pageSize)
+            : new AdminFileManagementViewModel();
 
         return View(viewModel);
     }
@@ -346,23 +124,11 @@ public class AdminController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> SoftDeleteFile(int id, string? reason)
     {
-        if (_context == null) return BadRequest("Context unavailable.");
-
-        var attachment = await _context.AssignmentAttachments.FindAsync(id);
-        if (attachment == null)
-        {
-            TempData["ErrorMessage"] = "File not found.";
-            return RedirectToAction(nameof(Files));
-        }
+        if (_adminService == null) return BadRequest("Service unavailable.");
 
         var currentUserId = _userManager?.GetUserId(User);
-        attachment.IsDeleted = true;
-        attachment.DeletedAt = DateTime.UtcNow;
-        attachment.DeletedById = currentUserId;
-        attachment.DeletionReason = !string.IsNullOrWhiteSpace(reason) ? reason.Trim() : "Administrative soft-delete";
-
-        await _context.SaveChangesAsync();
-        TempData["SuccessMessage"] = $"File '{attachment.OriginalFileName}' has been soft-deleted.";
+        var (success, message) = await _adminService.SoftDeleteFileAsync(id, reason, currentUserId);
+        TempData[success ? "SuccessMessage" : "ErrorMessage"] = message;
         return RedirectToAction(nameof(Files));
     }
 
@@ -370,22 +136,11 @@ public class AdminController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> RestoreFile(int id)
     {
-        if (_context == null) return BadRequest("Context unavailable.");
-
-        var attachment = await _context.AssignmentAttachments.FindAsync(id);
-        if (attachment == null)
-        {
-            TempData["ErrorMessage"] = "File not found.";
-            return RedirectToAction(nameof(Files));
-        }
+        if (_adminService == null) return BadRequest("Service unavailable.");
 
         var currentUserId = _userManager?.GetUserId(User);
-        attachment.IsDeleted = false;
-        attachment.RestoredAt = DateTime.UtcNow;
-        attachment.RestoredById = currentUserId;
-
-        await _context.SaveChangesAsync();
-        TempData["SuccessMessage"] = $"File '{attachment.OriginalFileName}' has been restored.";
+        var (success, message) = await _adminService.RestoreFileAsync(id, currentUserId);
+        TempData[success ? "SuccessMessage" : "ErrorMessage"] = message;
         return RedirectToAction(nameof(Files));
     }
 
@@ -393,12 +148,12 @@ public class AdminController : Controller
     [Route("Admin/Files/Download/{id:int}")]
     public async Task<IActionResult> DownloadAttachment(int id)
     {
-        if (_context == null || _storageService == null) return NotFound("File service unavailable.");
+        if (_adminService == null || _storageService == null) return NotFound("File service unavailable.");
 
-        var attachment = await _context.AssignmentAttachments.FindAsync(id);
+        var attachment = await _adminService.GetAttachmentLocationAsync(id);
         if (attachment == null) return NotFound("Attachment record not found.");
 
-        var fileResult = await _storageService.GetAssignmentFileAsync(attachment.StoragePath, attachment.OriginalFileName);
+        var fileResult = await _storageService.GetAssignmentFileAsync(attachment.Value.StoragePath, attachment.Value.OriginalFileName);
         if (fileResult == null || fileResult.Value.FileBytes == null)
         {
             return NotFound("Physical file not found on disk.");
@@ -429,52 +184,309 @@ public class AdminController : Controller
         return RedirectToAction("Index", "User", new { role = "Teacher" });
     }
 
+    private string? GetCurrentAdminId() => _userManager?.GetUserId(User);
+
     [HttpGet]
-    public IActionResult Schedule()
+    public async Task<IActionResult> Schedule(
+        int? semesterId = null,
+        DayOfWeek? dayOfWeek = null,
+        ScheduleSessionType? sessionType = null)
     {
         ViewData["Title"] = "Academic Schedule";
         ViewData["ActivePage"] = "Schedule";
-        return View();
+
+        var model = _operationsService != null
+            ? await _operationsService.GetScheduleAsync(semesterId, dayOfWeek, sessionType)
+            : new AdminScheduleViewModel();
+
+        return View(model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateScheduleSession(CreateScheduleInputModel input)
+    {
+        if (_operationsService == null) return RedirectToAction(nameof(Schedule));
+
+        var result = await _operationsService.CreateScheduleSessionAsync(input);
+        ApplyOperationFeedback(result);
+        return RedirectToAction(nameof(Schedule));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ToggleScheduleSession(int id)
+    {
+        if (_operationsService == null) return RedirectToAction(nameof(Schedule));
+
+        var result = await _operationsService.ToggleScheduleSessionAsync(id);
+        ApplyOperationFeedback(result);
+        return RedirectToAction(nameof(Schedule));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteScheduleSession(int id)
+    {
+        if (_operationsService == null) return RedirectToAction(nameof(Schedule));
+
+        var result = await _operationsService.DeleteScheduleSessionAsync(id);
+        ApplyOperationFeedback(result);
+        return RedirectToAction(nameof(Schedule));
     }
 
     [HttpGet]
-    public IActionResult Payments()
+    public async Task<IActionResult> Payments(
+        string? search = null,
+        PaymentStatus? status = null,
+        PaymentMethod? method = null,
+        int page = 1,
+        int pageSize = 20)
     {
         ViewData["Title"] = "Fee Payments";
         ViewData["ActivePage"] = "Payments";
-        return View();
+
+        var model = _operationsService != null
+            ? await _operationsService.GetPaymentsPagedAsync(search, status, method, page, pageSize)
+            : new AdminPaymentsViewModel();
+
+        return View(model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RecordPayment(RecordPaymentInputModel input)
+    {
+        if (_operationsService == null) return RedirectToAction(nameof(Payments));
+
+        var result = await _operationsService.RecordPaymentAsync(input, GetCurrentAdminId());
+        ApplyOperationFeedback(result);
+        return RedirectToAction(nameof(Payments));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdatePaymentStatus(int id, PaymentStatus status)
+    {
+        if (_operationsService == null) return RedirectToAction(nameof(Payments));
+
+        var result = await _operationsService.UpdatePaymentStatusAsync(id, status);
+        ApplyOperationFeedback(result);
+        return RedirectToAction(nameof(Payments));
     }
 
     [HttpGet]
-    public IActionResult Invoices()
+    public async Task<IActionResult> SearchStudents(string? term = null, string? studentId = null)
+    {
+        if (_operationsService == null)
+        {
+            return Json(Array.Empty<StudentSearchResultViewModel>());
+        }
+
+        var results = await _operationsService.SearchStudentsForPaymentAsync(term, studentId);
+        return Json(results);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Invoices(
+        string? search = null,
+        InvoiceStatus? status = null,
+        int? semesterId = null,
+        int page = 1,
+        int pageSize = 20)
     {
         ViewData["Title"] = "Billing Invoices";
         ViewData["ActivePage"] = "Invoices";
-        return View();
+
+        var model = _operationsService != null
+            ? await _operationsService.GetInvoicesPagedAsync(search, status, semesterId, page, pageSize)
+            : new AdminInvoicesViewModel();
+
+        return View(model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateInvoice(CreateInvoiceInputModel input)
+    {
+        if (_operationsService == null) return RedirectToAction(nameof(Invoices));
+
+        var result = await _operationsService.CreateInvoiceAsync(input, GetCurrentAdminId());
+        ApplyOperationFeedback(result);
+        return RedirectToAction(nameof(Invoices));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> GenerateSemesterInvoices(
+        int semesterId,
+        decimal amountDue,
+        string? description,
+        DateTime dueDate)
+    {
+        if (_operationsService == null) return RedirectToAction(nameof(Invoices));
+
+        var result = await _operationsService.GenerateSemesterInvoicesAsync(
+            semesterId, amountDue, description, dueDate, GetCurrentAdminId());
+        ApplyOperationFeedback(result);
+        return RedirectToAction(nameof(Invoices));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CancelInvoice(int id)
+    {
+        if (_operationsService == null) return RedirectToAction(nameof(Invoices));
+
+        var result = await _operationsService.CancelInvoiceAsync(id);
+        ApplyOperationFeedback(result);
+        return RedirectToAction(nameof(Invoices));
     }
 
     [HttpGet]
-    public IActionResult Payroll()
+    public async Task<IActionResult> Payroll(
+        int? periodYear = null,
+        int? periodMonth = null,
+        PayrollStatus? status = null,
+        string? search = null,
+        int page = 1,
+        int pageSize = 20)
     {
         ViewData["Title"] = "Teacher Payroll";
         ViewData["ActivePage"] = "Payroll";
-        return View();
+
+        var model = _operationsService != null
+            ? await _operationsService.GetPayrollPagedAsync(periodYear, periodMonth, status, search, page, pageSize)
+            : new AdminPayrollViewModel();
+
+        return View(model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreatePayrollRecord(CreatePayrollInputModel input)
+    {
+        if (_operationsService == null) return RedirectToAction(nameof(Payroll));
+
+        var result = await _operationsService.CreatePayrollRecordAsync(input, GetCurrentAdminId());
+        ApplyOperationFeedback(result);
+        return RedirectToAction(nameof(Payroll), new { periodYear = input.PeriodYear, periodMonth = input.PeriodMonth });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> GenerateMonthlyPayroll(
+        int periodYear,
+        int periodMonth,
+        decimal teacherBaseSalary,
+        decimal taBaseSalary,
+        decimal perCourseAllowance)
+    {
+        if (_operationsService == null) return RedirectToAction(nameof(Payroll));
+
+        var result = await _operationsService.GenerateMonthlyPayrollAsync(
+            periodYear, periodMonth, teacherBaseSalary, taBaseSalary, perCourseAllowance, GetCurrentAdminId());
+        ApplyOperationFeedback(result);
+        return RedirectToAction(nameof(Payroll), new { periodYear, periodMonth });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdatePayrollStatus(int id, PayrollStatus status, string? referenceNumber = null)
+    {
+        if (_operationsService == null) return RedirectToAction(nameof(Payroll));
+
+        var result = await _operationsService.UpdatePayrollStatusAsync(id, status, referenceNumber, GetCurrentAdminId());
+        ApplyOperationFeedback(result);
+        return RedirectToAction(nameof(Payroll));
     }
 
     [HttpGet]
-    public IActionResult Reports()
+    public async Task<IActionResult> Reports(int? semesterId = null, int? majorId = null)
     {
         ViewData["Title"] = "Reports & Analytics";
         ViewData["ActivePage"] = "Reports";
-        return View();
+
+        var model = _operationsService != null
+            ? await _operationsService.GetReportsAsync(semesterId, majorId)
+            : new AdminReportsViewModel();
+
+        return View(model);
     }
 
     [HttpGet]
-    public IActionResult Settings()
+    public async Task<IActionResult> ExportReportsCsv(int? semesterId = null, int? majorId = null)
+    {
+        if (_operationsService == null) return NotFound();
+
+        var csv = await _operationsService.ExportReportsCsvAsync(semesterId, majorId);
+        var bytes = Encoding.UTF8.GetBytes(csv);
+        var fileName = $"aub-academic-report-{DateTime.UtcNow:yyyyMMdd}.csv";
+        return File(bytes, "text/csv; charset=utf-8", fileName);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> LoginHistory(
+        string? search = null,
+        bool? isSuccess = null,
+        string? method = null,
+        int page = 1,
+        int pageSize = 20)
+    {
+        ViewData["Title"] = "Login Audit History";
+        ViewData["ActivePage"] = "LoginHistory";
+
+        var model = _adminService != null
+            ? await _adminService.GetLoginHistoryPagedAsync(search, isSuccess, method, page, pageSize)
+            : new AdminLoginHistoryViewModel();
+
+        return View(model);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Settings()
     {
         ViewData["Title"] = "System Settings";
         ViewData["ActivePage"] = "Settings";
-        return View();
+
+        var model = _operationsService != null
+            ? await _operationsService.GetSettingsAsync()
+            : new AdminSettingsViewModel();
+
+        return View(model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateSettings(AdminSettingsViewModel model)
+    {
+        if (_operationsService == null) return RedirectToAction(nameof(Settings));
+
+        var result = await _operationsService.UpdateSettingsAsync(model, GetCurrentAdminId());
+        ApplyOperationFeedback(result);
+        return RedirectToAction(nameof(Settings));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ToggleLookupItem(int id)
+    {
+        if (_operationsService == null) return RedirectToAction(nameof(Settings));
+
+        var result = await _operationsService.ToggleLookupItemAsync(id);
+        ApplyOperationFeedback(result);
+        return RedirectToAction(nameof(Settings));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddLookupItem(string groupName, string code, string displayName, string? description)
+    {
+        if (_operationsService == null) return RedirectToAction(nameof(Settings));
+
+        var result = await _operationsService.AddLookupItemAsync(groupName, code, displayName, description);
+        ApplyOperationFeedback(result);
+        return RedirectToAction(nameof(Settings));
     }
 }
 

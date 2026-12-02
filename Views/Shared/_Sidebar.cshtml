@@ -121,6 +121,10 @@
             <div class="admin-nav-icon-tile"><i class="bi bi-bar-chart-fill" aria-hidden="true"></i></div>
             <span class="admin-nav-label">Reports &amp; Analytics</span>
         </a>
+        <a href="/Admin/LoginHistory" class="admin-nav-item @(IsActiveRoute("/Admin/LoginHistory") ? "active" : "")" title="Login Audit History" data-bs-toggle="tooltip" data-bs-placement="right">
+            <div class="admin-nav-icon-tile"><i class="bi bi-shield-lock-fill" aria-hidden="true"></i></div>
+            <span class="admin-nav-label">Login Audit</span>
+        </a>
         <a href="/Admin/Settings" class="admin-nav-item @(IsActiveRoute("/Admin/Settings", new[] { "/profile", "/settings" }) ? "active" : "")" title="Settings" data-bs-toggle="tooltip" data-bs-placement="right">
             <div class="admin-nav-icon-tile"><i class="bi bi-gear-fill" aria-hidden="true"></i></div>
             <span class="admin-nav-label">Settings</span>

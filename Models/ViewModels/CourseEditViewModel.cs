@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace AUBDigitalAcademy.Models.ViewModels;
 
-public class CourseEditViewModel
+public class CourseEditViewModel : ICourseDropdownOptions
 {
     public int Id { get; set; }
 

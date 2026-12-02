@@ -79,36 +79,44 @@
 
     <!-- Main Course Table Card -->
     <div class="course-table-card">
-        <!-- Segment Tabs -->
+        <!-- Segment Tabs (Server-Side Filtered & Paginated) -->
         <div class="course-segment-tabs">
-            <button class="course-segment-tab active" data-filter="all" type="button">
+            <a asp-action="Course" asp-route-status="all" asp-route-search="@Model.CurrentSearch" asp-route-categoryId="@Model.CurrentCategoryId"
+               class="course-segment-tab text-decoration-none @(Model.CurrentStatus == "all" ? "active" : "")">
                 All Courses <span class="tab-count">@Model.TotalCourses</span>
-            </button>
-            <button class="course-segment-tab" data-filter="published" type="button">
+            </a>
+            <a asp-action="Course" asp-route-status="published" asp-route-search="@Model.CurrentSearch" asp-route-categoryId="@Model.CurrentCategoryId"
+               class="course-segment-tab text-decoration-none @(Model.CurrentStatus == "published" ? "active" : "")">
                 Published <span class="tab-count">@Model.PublishedCourses</span>
-            </button>
-            <button class="course-segment-tab" data-filter="draft" type="button">
+            </a>
+            <a asp-action="Course" asp-route-status="draft" asp-route-search="@Model.CurrentSearch" asp-route-categoryId="@Model.CurrentCategoryId"
+               class="course-segment-tab text-decoration-none @(Model.CurrentStatus == "draft" ? "active" : "")">
                 Drafts <span class="tab-count">@Model.DraftCourses</span>
-            </button>
-            <button class="course-segment-tab" data-filter="archived" type="button">
+            </a>
+            <a asp-action="Course" asp-route-status="archived" asp-route-search="@Model.CurrentSearch" asp-route-categoryId="@Model.CurrentCategoryId"
+               class="course-segment-tab text-decoration-none @(Model.CurrentStatus == "archived" ? "active" : "")">
                 Archived <span class="tab-count">@Model.ArchivedCourses</span>
-            </button>
+            </a>
         </div>
 
         <!-- Filter Bar -->
-        <div class="course-filter-bar">
+        <form method="get" asp-action="Course" class="course-filter-bar">
+            <input type="hidden" name="status" value="@Model.CurrentStatus" />
             <div class="course-search-box">
-                <i class="bi bi-search"></i>
-                <input type="text" class="form-control course-search-input" id="courseSearchInput" placeholder="Search courses by title, code, major, instructor...">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input type="text" name="search" value="@Model.CurrentSearch" class="form-control course-search-input" id="courseSearchInput" placeholder="Search courses by title, code, major, instructor..." aria-label="Search courses">
             </div>
-            <select class="form-select course-filter-select" id="courseCategoryFilter" aria-label="Filter by Category">
+            <select name="categoryId" class="form-select course-filter-select" id="courseCategoryFilter" aria-label="Filter by Category" onchange="this.form.submit()">
                 <option value="">All Categories</option>
                 @foreach (var cat in Model.CreateModel.CategoryOptions)
                 {
-                    <option value="@cat.Text">@cat.Text</option>
+                    <option value="@cat.Value" selected="@(Model.CurrentCategoryId?.ToString() == cat.Value)">@cat.Text</option>
                 }
             </select>
-        </div>
+            <button type="submit" class="btn btn-primary-aub btn-sm px-3" aria-label="Apply course filters">
+                <i class="bi bi-funnel" aria-hidden="true"></i> Filter
+            </button>
+        </form>
 
         <!-- Course Table -->
         <div class="table-responsive">
@@ -150,17 +158,17 @@
                                             </div>
                                         }
                                         <div>
-                                            <div class="fw-bold text-dark mb-0.5">@course.Title</div>
+                                            <div class="fw-bold text-body mb-0.5">@course.Title</div>
                                             <span class="course-code-badge">@course.Code</span>
                                         </div>
                                     </div>
                                 </td>
                                 <td>
-                                    <div class="fw-medium text-dark small">@(course.Major?.Name ?? "General")</div>
+                                    <div class="fw-medium text-body small">@(course.Major?.Name ?? "General")</div>
                                     <small class="text-muted">@(course.Major?.Category?.Name ?? "Academic")</small>
                                 </td>
                                 <td>
-                                    <div class="fw-medium text-dark small">@(course.Semester?.Name ?? "N/A")</div>
+                                    <div class="fw-medium text-body small">@(course.Semester?.Name ?? "N/A")</div>
                                     <small class="text-muted">@(course.Semester?.Code ?? "")</small>
                                 </td>
                                 <td>
@@ -169,13 +177,13 @@
                                             @((!string.IsNullOrEmpty(course.Teacher?.FullName) ? course.Teacher.FullName.Substring(0, 1) : "T"))
                                         </div>
                                         <div>
-                                            <div class="fw-medium text-dark small">@(course.Teacher?.FullName ?? "Unassigned")</div>
+                                            <div class="fw-medium text-body small">@(course.Teacher?.FullName ?? "Unassigned")</div>
                                             <small class="text-muted">@(course.Teacher?.UniversityId ?? course.Teacher?.Email ?? "")</small>
                                         </div>
                                     </div>
                                 </td>
                                 <td class="text-center">
-                                    <a href="@Url.Action("Curriculum", "Academic", new { id = course.Id })" class="badge bg-light text-dark border text-decoration-none shadow-sm" title="Manage Curriculum">
+                                    <a href="@Url.Action("Curriculum", "Academic", new { id = course.Id })" class="badge bg-body-tertiary text-body border text-decoration-none shadow-sm" title="Manage Curriculum">
                                         <i class="bi bi-diagram-3 me-1 text-primary"></i>@(course.Chapters?.Count ?? 0) Modules
                                     </a>
                                 </td>
@@ -187,19 +195,20 @@
                                 </td>
                                 <td class="text-end pe-3">
                                     <div class="d-flex align-items-center justify-content-end gap-1">
-                                        <a href="@Url.Action("CourseStudents", "Enrollment", new { courseId = course.Id })" class="btn btn-sm btn-outline-info p-1" title="View Enrolled Students (@(course.Enrollments?.Count ?? 0))">
-                                            <i class="bi bi-people"></i>
+                                        <a href="@Url.Action("CourseStudents", "Enrollment", new { courseId = course.Id })" class="btn btn-sm btn-outline-info p-1" title="View Enrolled Students (@(course.Enrollments?.Count ?? 0))" aria-label="View enrolled students for @course.Title">
+                                            <i class="bi bi-people" aria-hidden="true"></i>
                                         </a>
-                                        <a href="@Url.Action("Curriculum", "Academic", new { id = course.Id })" class="btn btn-sm btn-outline-primary p-1" title="Manage Curriculum">
-                                            <i class="bi bi-diagram-3"></i>
+                                        <a href="@Url.Action("Curriculum", "Academic", new { id = course.Id })" class="btn btn-sm btn-outline-primary p-1" title="Manage Curriculum" aria-label="Manage curriculum for @course.Title">
+                                            <i class="bi bi-diagram-3" aria-hidden="true"></i>
                                         </a>
                                         <button type="button" class="btn btn-sm btn-outline-warning p-1 manage-ta-btn"
                                                 data-id="@course.Id"
                                                 data-title="@course.Title"
                                                 data-code="@course.Code"
                                                 data-teacher="@(course.Teacher?.FullName ?? "Instructor")"
-                                                title="Manage Teaching Assistants">
-                                            <i class="bi bi-person-gear"></i>
+                                                title="Manage Teaching Assistants"
+                                                aria-label="Manage teaching assistants for @course.Title">
+                                            <i class="bi bi-person-gear" aria-hidden="true"></i>
                                         </button>
                                         <button type="button" class="btn btn-sm btn-outline-secondary p-1 edit-course-btn"
                                                 data-id="@course.Id"
@@ -212,15 +221,17 @@
                                                 data-teacher="@course.TeacherId"
                                                 data-thumbnail="@course.Thumbnail"
                                                 data-status="@((int)course.Status)"
-                                                title="Edit Course">
-                                            <i class="bi bi-pencil"></i>
+                                                title="Edit Course"
+                                                aria-label="Edit course @course.Title">
+                                            <i class="bi bi-pencil" aria-hidden="true"></i>
                                         </button>
                                         <button type="button" class="btn btn-sm btn-outline-danger p-1 delete-course-btn"
                                                 data-id="@course.Id"
                                                 data-title="@course.Title"
                                                 data-code="@course.Code"
-                                                title="Delete Course">
-                                            <i class="bi bi-trash"></i>
+                                                title="Delete Course"
+                                                aria-label="Delete course @course.Title">
+                                            <i class="bi bi-trash" aria-hidden="true"></i>
                                         </button>
                                     </div>
                                 </td>
@@ -250,6 +261,27 @@
                     }
                 </tbody>
             </table>
+        </div>
+
+        <div class="p-3 border-top bg-body">
+            @{
+                var coursePagination = new AUBDigitalAcademy.Models.ViewModels.PaginationViewModel
+                {
+                    Page = Model.Page,
+                    PageSize = Model.PageSize,
+                    TotalCount = Model.TotalFilteredCount > 0 || (Model.Courses?.Count ?? 0) == 0 ? Model.TotalFilteredCount : (Model.Courses?.Count ?? 0),
+                    Action = "Course",
+                    Controller = "Academic",
+                    ItemLabel = "courses",
+                    RouteValues = new Dictionary<string, string?>
+                    {
+                        ["status"] = Model.CurrentStatus,
+                        ["search"] = string.IsNullOrWhiteSpace(Model.CurrentSearch) ? null : Model.CurrentSearch,
+                        ["categoryId"] = Model.CurrentCategoryId?.ToString()
+                    }
+                };
+            }
+            <partial name="_PaginationPartial" model="coursePagination" />
         </div>
     </div>
 </div>
@@ -875,32 +907,24 @@
                 });
             }
 
-            // Real-time table search & filtering
+            // Live table search on the current page (server handles cross-page status/category/search filtering)
             const searchInput = document.getElementById('courseSearchInput');
-            const categoryFilter = document.getElementById('courseCategoryFilter');
-            const segmentTabs = document.querySelectorAll('.course-segment-tab');
             const rows = document.querySelectorAll('#courseTableBody .course-row');
             const noMatchRow = document.getElementById('noMatchingCoursesRow');
 
-            let currentFilter = 'all';
-
             function filterTable() {
                 const searchVal = (searchInput ? searchInput.value : '').toLowerCase().trim();
-                const catVal = (categoryFilter ? categoryFilter.value : '').toLowerCase().trim();
                 let visibleCount = 0;
 
                 rows.forEach(row => {
-                    const rowStatus = row.getAttribute('data-status') || '';
                     const rowTitle = row.getAttribute('data-title') || '';
                     const rowCode = row.getAttribute('data-code') || '';
                     const rowMajor = row.getAttribute('data-major') || '';
                     const rowCategory = row.getAttribute('data-category') || '';
 
-                    const matchesStatus = (currentFilter === 'all' || rowStatus === currentFilter);
-                    const matchesCategory = (!catVal || rowCategory.includes(catVal) || rowMajor.includes(catVal));
                     const matchesSearch = (!searchVal || rowTitle.includes(searchVal) || rowCode.includes(searchVal) || rowMajor.includes(searchVal) || rowCategory.includes(searchVal));
 
-                    if (matchesStatus && matchesCategory && matchesSearch) {
+                    if (matchesSearch) {
                         row.style.display = '';
                         visibleCount++;
                     } else {
@@ -916,19 +940,6 @@
             if (searchInput) {
                 searchInput.addEventListener('input', filterTable);
             }
-
-            if (categoryFilter) {
-                categoryFilter.addEventListener('change', filterTable);
-            }
-
-            segmentTabs.forEach(tab => {
-                tab.addEventListener('click', function () {
-                    segmentTabs.forEach(t => t.classList.remove('active'));
-                    this.classList.add('active');
-                    currentFilter = this.getAttribute('data-filter') || 'all';
-                    filterTable();
-                });
-            });
 
             // =========================================================================
             // TEACHING ASSISTANTS MANAGEMENT (MODULE F)

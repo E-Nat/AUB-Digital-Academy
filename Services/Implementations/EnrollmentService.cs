@@ -216,6 +216,68 @@ public class EnrollmentService : IEnrollmentService
         return hasAssignment;
     }
 
+    public async Task<HashSet<int>> GetActiveCourseIdsForStudentAsync(string studentId, IReadOnlyCollection<int> courseIds)
+    {
+        if (string.IsNullOrWhiteSpace(studentId) || courseIds == null || courseIds.Count == 0)
+        {
+            return new HashSet<int>();
+        }
+
+        var progressCourseIds = _context.CourseProgresses
+            .AsNoTracking()
+            .Where(cp => cp.StudentId == studentId && courseIds.Contains(cp.CourseItem.Chapter.CourseId))
+            .Select(cp => cp.CourseItem.Chapter.CourseId);
+
+        var quizCourseIds = _context.QuizSubmissions
+            .AsNoTracking()
+            .Where(qs => qs.StudentId == studentId && courseIds.Contains(qs.Quiz.CourseItem.Chapter.CourseId))
+            .Select(qs => qs.Quiz.CourseItem.Chapter.CourseId);
+
+        var assignmentCourseIds = _context.AssignmentSubmissions
+            .AsNoTracking()
+            .Where(asub => asub.StudentId == studentId && courseIds.Contains(asub.Assignment.CourseItem.Chapter.CourseId))
+            .Select(asub => asub.Assignment.CourseItem.Chapter.CourseId);
+
+        var activeIds = await progressCourseIds
+            .Concat(quizCourseIds)
+            .Concat(assignmentCourseIds)
+            .Distinct()
+            .ToListAsync();
+
+        return activeIds.ToHashSet();
+    }
+
+    public async Task<HashSet<string>> GetActiveStudentIdsForCourseAsync(int courseId, IReadOnlyCollection<string> studentIds)
+    {
+        if (courseId <= 0 || studentIds == null || studentIds.Count == 0)
+        {
+            return new HashSet<string>();
+        }
+
+        var progressStudentIds = _context.CourseProgresses
+            .AsNoTracking()
+            .Where(cp => studentIds.Contains(cp.StudentId) && cp.CourseItem.Chapter.CourseId == courseId)
+            .Select(cp => cp.StudentId);
+
+        var quizStudentIds = _context.QuizSubmissions
+            .AsNoTracking()
+            .Where(qs => studentIds.Contains(qs.StudentId) && qs.Quiz.CourseItem.Chapter.CourseId == courseId)
+            .Select(qs => qs.StudentId);
+
+        var assignmentStudentIds = _context.AssignmentSubmissions
+            .AsNoTracking()
+            .Where(asub => studentIds.Contains(asub.StudentId) && asub.Assignment.CourseItem.Chapter.CourseId == courseId)
+            .Select(asub => asub.StudentId);
+
+        var activeIds = await progressStudentIds
+            .Concat(quizStudentIds)
+            .Concat(assignmentStudentIds)
+            .Distinct()
+            .ToListAsync();
+
+        return activeIds.ToHashSet();
+    }
+
     public async Task<EnrollmentOperationResult> RemoveEnrollmentAsync(int enrollmentId, string? requestedByUserId = null, bool isAdmin = false)
     {
         if (enrollmentId <= 0)

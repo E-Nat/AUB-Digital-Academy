@@ -54,22 +54,57 @@
     </nav>
 
     <!-- Score Summary Card -->
+    @{
+        var summaryHeaderClass = Model.IsPendingManualGrading
+            ? "bg-info-subtle text-info-emphasis"
+            : (Model.IsPassed ? "bg-success-subtle text-success-emphasis" : "bg-danger-subtle text-danger-emphasis");
+        var summaryIconClass = Model.IsPendingManualGrading
+            ? "bi-hourglass-split text-info"
+            : (Model.IsPassed ? "bi-check-circle-fill text-success" : "bi-x-circle-fill text-danger");
+        var summaryHeading = Model.IsPendingManualGrading
+            ? "Submission Received — Pending Essay Grading"
+            : (Model.IsPassed ? "Quiz Passed!" : "Quiz Not Passed");
+        var summaryScoreTextClass = Model.IsPendingManualGrading
+            ? "text-info"
+            : (Model.IsPassed ? "text-success" : "text-danger");
+    }
     <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
-        <div class="card-body p-4 p-md-5 @(Model.IsPassed ? "bg-success-subtle text-success-emphasis" : "bg-danger-subtle text-danger-emphasis") text-center">
+        <div class="card-body p-4 p-md-5 @summaryHeaderClass text-center">
             <div class="mb-3">
-                <i class="bi @(Model.IsPassed ? "bi-check-circle-fill text-success" : "bi-x-circle-fill text-danger")" style="font-size: 4rem;"></i>
+                <i class="bi @summaryIconClass" style="font-size: 4rem;"></i>
             </div>
-            <h2 class="fw-bold mb-2">@(Model.IsPassed ? "Quiz Passed!" : "Quiz Not Passed")</h2>
+            <h2 class="fw-bold mb-2">@summaryHeading</h2>
             <p class="text-secondary mb-4 mx-auto" style="max-width: 600px;">
-                @(Model.IsPassed
-                    ? $"Outstanding work! You scored {Model.Score}%, exceeding the required passing score of {Model.PassingScore}%."
-                    : $"You scored {Model.Score}%. The required passing score for this quiz is {Model.PassingScore}%. You may review the material and retake the quiz.")
+                @if (Model.IsPendingManualGrading)
+                {
+                    @($"Your submission has been recorded with {Model.Score}% from auto-graded questions so far. Essay responses await instructor grading.")
+                }
+                else if (Model.IsPassed)
+                {
+                    @($"Outstanding work! You scored {Model.Score}%, exceeding the required passing score of {Model.PassingScore}%.")
+                }
+                else
+                {
+                    @($"You scored {Model.Score}%. The required passing score for this quiz is {Model.PassingScore}%. You may review the material and retake the quiz.")
+                }
             </p>
 
-            <div class="d-inline-flex flex-column align-items-center justify-content-center p-3 px-5 rounded-4 bg-white shadow-sm mb-4 border">
-                <span class="fs-1 fw-bolder @(Model.IsPassed ? "text-success" : "text-danger") font-monospace">@Model.Score%</span>
+            <div class="d-inline-flex flex-column align-items-center justify-content-center p-3 px-5 rounded-4 bg-body shadow-sm mb-4 border">
+                <span class="fs-1 fw-bolder @summaryScoreTextClass font-monospace">@Model.Score%</span>
                 <div class="d-flex align-items-center gap-2 mt-1 flex-wrap justify-content-center">
-                    <span class="badge bg-light text-dark border">Attempt @Model.AttemptNumber of @Model.MaxAttempts</span>
+                    <span class="badge bg-body-tertiary text-body border">Attempt @Model.AttemptNumber of @Model.MaxAttempts</span>
+                    @if (Model.IsPendingManualGrading)
+                    {
+                        <span class="badge bg-info text-dark border border-info">
+                            <i class="bi bi-hourglass-split me-1"></i>Awaiting Essay Grade
+                        </span>
+                    }
+                    else if (Model.RequiresManualGrading && Model.IsManualGradingCompleted)
+                    {
+                        <span class="badge bg-success-subtle text-success border border-success-subtle">
+                            <i class="bi bi-check2-all me-1"></i>Essay Graded
+                        </span>
+                    }
                     @if (Model.IsAutoFinalized)
                     {
                         <span class="badge bg-warning text-dark border border-warning">
@@ -86,29 +121,29 @@
             <!-- Metrics Grid -->
             <div class="row g-3 justify-content-center mt-2" style="max-width: 800px; margin: 0 auto;">
                 <div class="col-6 col-md-3">
-                    <div class="result-metric-card bg-white shadow-sm">
+                    <div class="result-metric-card bg-body shadow-sm">
                         <div class="text-muted small mb-1">Status</div>
-                        <div class="fw-bold @(Model.IsPassed ? "text-success" : "text-danger")">
-                            @(Model.IsPassed ? "Passed" : "Failed")
+                        <div class="fw-bold @(Model.IsPendingManualGrading ? "text-info" : (Model.IsPassed ? "text-success" : "text-danger"))">
+                            @(Model.IsPendingManualGrading ? "Pending Review" : (Model.IsPassed ? "Passed" : "Failed"))
                         </div>
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
-                    <div class="result-metric-card bg-white shadow-sm">
+                    <div class="result-metric-card bg-body shadow-sm">
                         <div class="text-muted small mb-1">Points Earned</div>
-                        <div class="fw-bold text-dark">@Model.EarnedPoints / @Model.TotalPoints</div>
+                        <div class="fw-bold text-body">@Model.EarnedPoints / @Model.TotalPoints</div>
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
-                    <div class="result-metric-card bg-white shadow-sm">
-                        <div class="text-muted small mb-1">Correct Answers</div>
-                        <div class="fw-bold text-dark">@Model.CorrectQuestionsCount / @Model.TotalQuestions</div>
+                    <div class="result-metric-card bg-body shadow-sm">
+                        <div class="text-muted small mb-1">Correct / Passing Items</div>
+                        <div class="fw-bold text-body">@Model.CorrectQuestionsCount / @Model.TotalQuestions</div>
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
-                    <div class="result-metric-card bg-white shadow-sm">
+                    <div class="result-metric-card bg-body shadow-sm">
                         <div class="text-muted small mb-1">Passing Mark</div>
-                        <div class="fw-bold text-dark">@Model.PassingScore%</div>
+                        <div class="fw-bold text-body">@Model.PassingScore%</div>
                     </div>
                 </div>
             </div>
@@ -129,7 +164,7 @@
                         <span>All @Model.MaxAttempts attempts completed</span>
                     </span>
                 }
-                <a href="/Student/Course/@Model.CourseId" class="btn btn-outline-secondary bg-white px-4 py-2 d-inline-flex align-items-center gap-2 shadow-sm">
+                <a href="/Student/Course/@Model.CourseId" class="btn btn-outline-secondary bg-body px-4 py-2 d-inline-flex align-items-center gap-2 shadow-sm">
                     <i class="bi bi-grid-3x3-gap"></i>
                     <span>Back to Course Overview</span>
                 </a>
@@ -139,8 +174,8 @@
 
     <!-- Question-by-Question Breakdown -->
     <div class="card border-0 shadow-sm rounded-4 mb-4">
-        <div class="card-header bg-white border-bottom p-4">
-            <h5 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+        <div class="card-header bg-body border-bottom p-4">
+            <h5 class="fw-bold mb-0 text-body d-flex align-items-center gap-2">
                 <i class="bi bi-list-check text-primary"></i>
                 <span>Question Breakdown</span>
             </h5>
@@ -150,75 +185,115 @@
             @for (int i = 0; i < Model.Questions.Count; i++)
             {
                 var q = Model.Questions[i];
-                <div class="card border rounded-3 p-4 mb-4 @(q.IsCorrect ? "border-success-subtle bg-success bg-opacity-10" : "border-danger-subtle bg-danger bg-opacity-10")">
+                var qCardClass = q.IsPendingManualGrade
+                    ? "border-info-subtle bg-info bg-opacity-10"
+                    : (q.IsCorrect ? "border-success-subtle bg-success bg-opacity-10" : "border-danger-subtle bg-danger bg-opacity-10");
+                var qBadgeClass = q.IsPendingManualGrade ? "bg-info text-dark" : (q.IsCorrect ? "bg-success" : "bg-danger");
+                <div class="card border rounded-3 p-4 mb-4 @qCardClass">
                     <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="badge @(q.IsCorrect ? "bg-success" : "bg-danger") rounded-pill px-3 py-1">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <span class="badge @qBadgeClass rounded-pill px-3 py-1">
                                 Question @(i + 1)
                             </span>
-                            @if (q.IsCorrect)
+                            @if (q.Type == AUBDigitalAcademy.Models.Enums.QuestionType.Essay)
+                            {
+                                <span class="badge bg-info-subtle text-info border border-info-subtle fw-semibold">
+                                    <i class="bi bi-textarea-t me-1"></i>Essay
+                                </span>
+                            }
+                            @if (q.IsPendingManualGrade)
+                            {
+                                <span class="badge bg-warning-subtle text-dark border border-warning-subtle fw-semibold">
+                                    <i class="bi bi-hourglass-split me-1"></i>Pending Instructor Grade
+                                </span>
+                            }
+                            else if (q.IsCorrect)
                             {
                                 <span class="badge bg-success-subtle text-success border border-success-subtle fw-semibold">
-                                    <i class="bi bi-check-lg me-1"></i> Correct
+                                    <i class="bi bi-check-lg me-1"></i> @(q.Type == AUBDigitalAcademy.Models.Enums.QuestionType.Essay ? "Graded" : "Correct")
                                 </span>
                             }
                             else
                             {
                                 <span class="badge bg-danger-subtle text-danger border border-danger-subtle fw-semibold">
-                                    <i class="bi bi-x-lg me-1"></i> Incorrect
+                                    <i class="bi bi-x-lg me-1"></i> @(q.Type == AUBDigitalAcademy.Models.Enums.QuestionType.Essay ? "Needs Improvement" : "Incorrect")
                                 </span>
                             }
                         </div>
-                        <span class="badge bg-white text-dark border">
-                            Score: @q.EarnedPoints / @q.Points pts
+                        <span class="badge bg-body text-body border">
+                            Score: @(q.IsPendingManualGrade ? "--" : q.EarnedPoints.ToString()) / @q.Points pts
                         </span>
                     </div>
 
-                    <h6 class="fw-bold text-dark mb-3">@q.Text</h6>
+                    <h6 class="fw-bold text-body mb-3">@q.Text</h6>
 
-                    <div class="options-result-list">
-                        @foreach (var opt in q.Options)
+                    @if (q.Type == AUBDigitalAcademy.Models.Enums.QuestionType.Essay)
+                    {
+                        <div class="p-3 border rounded-3 bg-body mb-2">
+                            <div class="text-muted small fw-semibold mb-1">Your Essay Response:</div>
+                            @if (!string.IsNullOrWhiteSpace(q.StudentAnswerText))
+                            {
+                                <div class="text-body" style="white-space: pre-wrap;">@q.StudentAnswerText</div>
+                            }
+                            else
+                            {
+                                <div class="text-muted fst-italic">No response submitted.</div>
+                            }
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(q.GraderFeedback))
                         {
-                            string optClass = "option-result-neutral";
-                            string? badgeLabel = null;
-                            string? badgeClass = null;
-                            string? badgeIcon = null;
-
-                            if (opt.IsSelected && opt.IsCorrect)
-                            {
-                                optClass = "option-result-correct";
-                                badgeLabel = "Your Answer (Correct)";
-                                badgeClass = "badge bg-success text-white";
-                                badgeIcon = "bi-check-circle-fill";
-                            }
-                            else if (opt.IsSelected && !opt.IsCorrect)
-                            {
-                                optClass = "option-result-incorrect";
-                                badgeLabel = "Your Answer (Incorrect)";
-                                badgeClass = "badge bg-danger text-white";
-                                badgeIcon = "bi-x-circle-fill";
-                            }
-                            else if (!opt.IsSelected && opt.IsCorrect && Model.AreAttemptsExhausted)
-                            {
-                                optClass = "option-result-correct";
-                                badgeLabel = "Correct Answer";
-                                badgeClass = "badge bg-success text-white";
-                                badgeIcon = "bi-check-circle-fill";
-                            }
-
-                            <div class="option-result-row @optClass">
-                                <div>
-                                    <span class="fw-medium">@opt.Text</span>
-                                </div>
-                                <div>
-                                    @if (badgeLabel != null)
-                                    {
-                                        <span class="@badgeClass"><i class="bi @badgeIcon me-1"></i> @badgeLabel</span>
-                                    }
-                                </div>
+                            <div class="p-3 border rounded-3 bg-body-tertiary mt-2">
+                                <div class="text-primary small fw-semibold mb-1"><i class="bi bi-chat-left-text me-1"></i>Instructor Feedback:</div>
+                                <div class="text-body small" style="white-space: pre-wrap;">@q.GraderFeedback</div>
                             </div>
                         }
-                    </div>
+                    }
+                    else
+                    {
+                        <div class="options-result-list">
+                            @foreach (var opt in q.Options)
+                            {
+                                string optClass = "option-result-neutral";
+                                string? badgeLabel = null;
+                                string? badgeClass = null;
+                                string? badgeIcon = null;
+
+                                if (opt.IsSelected && opt.IsCorrect)
+                                {
+                                    optClass = "option-result-correct";
+                                    badgeLabel = "Your Answer (Correct)";
+                                    badgeClass = "badge bg-success text-white";
+                                    badgeIcon = "bi-check-circle-fill";
+                                }
+                                else if (opt.IsSelected && !opt.IsCorrect)
+                                {
+                                    optClass = "option-result-incorrect";
+                                    badgeLabel = "Your Answer (Incorrect)";
+                                    badgeClass = "badge bg-danger text-white";
+                                    badgeIcon = "bi-x-circle-fill";
+                                }
+                                else if (!opt.IsSelected && opt.IsCorrect && Model.AreAttemptsExhausted)
+                                {
+                                    optClass = "option-result-correct";
+                                    badgeLabel = "Correct Answer";
+                                    badgeClass = "badge bg-success text-white";
+                                    badgeIcon = "bi-check-circle-fill";
+                                }
+
+                                <div class="option-result-row @optClass">
+                                    <div>
+                                        <span class="fw-medium">@opt.Text</span>
+                                    </div>
+                                    <div>
+                                        @if (badgeLabel != null)
+                                        {
+                                            <span class="@badgeClass"><i class="bi @badgeIcon me-1"></i> @badgeLabel</span>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
                 </div>
             }
         </div>
