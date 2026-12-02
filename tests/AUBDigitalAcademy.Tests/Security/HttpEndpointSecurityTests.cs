@@ -361,4 +361,24 @@ public sealed class HttpEndpointSecurityTests
         var staleBearerResp = await client.SendAsync(staleBearerReq);
         Assert.Equal(HttpStatusCode.Unauthorized, staleBearerResp.StatusCode);
     }
+
+    [Fact]
+    public async Task SiteJsNotificationRendering_UsesSafeDomApis_AndHomeIndexReturns200()
+    {
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false
+        });
+
+        var homeResp = await client.GetAsync("/");
+        Assert.Equal(HttpStatusCode.OK, homeResp.StatusCode);
+
+        var siteJsResp = await client.GetAsync("/js/site.js");
+        Assert.Equal(HttpStatusCode.OK, siteJsResp.StatusCode);
+        var siteJs = await siteJsResp.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("item.innerHTML", siteJs, StringComparison.Ordinal);
+        Assert.DoesNotContain("container.innerHTML", siteJs, StringComparison.Ordinal);
+        Assert.Contains("getSafeNotificationUrl", siteJs, StringComparison.Ordinal);
+        Assert.Contains("titleEl.textContent", siteJs, StringComparison.Ordinal);
+    }
 }

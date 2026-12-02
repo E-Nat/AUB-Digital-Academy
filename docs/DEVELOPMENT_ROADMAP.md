@@ -1,7 +1,7 @@
 # AUB Digital Academy — Prioritized Development Roadmap
 
 > **Generated:** 2026-11-26  
-> **Last Updated:** 2026-12-03 (All P0–P4 roadmap tasks including Final Course Grades / Official PDF Reports completed and verified via `dotnet test` 66/66)  
+> **Last Updated:** 2026-12-03 (All P0–P4 roadmap tasks including Final Course Grades / Official PDF Reports completed and verified via `dotnet test` 67/67)  
 > **Source Audit:** [`docs/FULL_PROJECT_AUDIT.md`](./FULL_PROJECT_AUDIT.md)  
 > **Product Spec:** [`docs/project.md`](./project.md)
 

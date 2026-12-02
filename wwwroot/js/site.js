@@ -216,6 +216,21 @@ function initBackendSidebarActiveState() {
 
     updateUnreadCount();
 
+    function getSafeNotificationUrl(rawUrl) {
+        if (typeof rawUrl !== 'string') return '/Notifications';
+        const trimmed = rawUrl.trim();
+        if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+            return trimmed;
+        }
+        return '/Notifications';
+    }
+
+    function getSafeCssClass(rawClass, fallback) {
+        if (typeof rawClass !== 'string') return fallback;
+        const cleaned = rawClass.trim();
+        return /^[a-zA-Z0-9\-\s]+$/.test(cleaned) ? cleaned : fallback;
+    }
+
     // 2. Fetch notifications when dropdown opens
     btn.addEventListener('show.bs.dropdown', async function () {
         if (!container) return;
@@ -227,23 +242,46 @@ function initBackendSidebarActiveState() {
                 container.replaceChildren();
                 data.data.notifications.forEach(n => {
                     const item = document.createElement('a');
-                    item.href = n.targetUrl || '/Notifications';
+                    item.href = getSafeNotificationUrl(n.targetUrl);
                     item.className = `dropdown-item p-3 border-bottom text-wrap d-flex align-items-start gap-2.5 ${n.isRead ? 'opacity-75' : 'bg-primary-subtle bg-opacity-10 fw-semibold'}`;
                     item.dataset.notifId = n.id;
 
-                    item.innerHTML = `
-                        <div class="flex-shrink-0 mt-0.5">
-                            <i class="bi ${n.iconClass} fs-5"></i>
-                        </div>
-                        <div class="flex-grow-1" style="min-width: 0;">
-                            <div class="d-flex align-items-center justify-content-between gap-1 mb-0.5">
-                                <span class="badge ${n.badgeBgClass} rounded-pill" style="font-size: 10px;">${n.typeDisplay}</span>
-                                <small class="text-muted" style="font-size: 11px;">${n.relativeTime}</small>
-                            </div>
-                            <div class="small text-dark text-truncate fw-bold mb-0.5">${n.title}</div>
-                            <div class="text-secondary small text-truncate" style="font-size: 12px;">${n.message}</div>
-                        </div>
-                    `;
+                    const iconWrap = document.createElement('div');
+                    iconWrap.className = 'flex-shrink-0 mt-0.5';
+                    const icon = document.createElement('i');
+                    icon.className = `bi ${getSafeCssClass(n.iconClass, 'bi-bell text-primary')} fs-5`;
+                    iconWrap.appendChild(icon);
+
+                    const bodyWrap = document.createElement('div');
+                    bodyWrap.className = 'flex-grow-1';
+                    bodyWrap.style.minWidth = '0';
+
+                    const metaRow = document.createElement('div');
+                    metaRow.className = 'd-flex align-items-center justify-content-between gap-1 mb-0.5';
+
+                    const typeBadge = document.createElement('span');
+                    typeBadge.className = `badge ${getSafeCssClass(n.badgeBgClass, 'bg-primary')} rounded-pill`;
+                    typeBadge.style.fontSize = '10px';
+                    typeBadge.textContent = n.typeDisplay || 'Notice';
+
+                    const timeEl = document.createElement('small');
+                    timeEl.className = 'text-muted';
+                    timeEl.style.fontSize = '11px';
+                    timeEl.textContent = n.relativeTime || '';
+
+                    metaRow.append(typeBadge, timeEl);
+
+                    const titleEl = document.createElement('div');
+                    titleEl.className = 'small text-body text-truncate fw-bold mb-0.5';
+                    titleEl.textContent = n.title || '';
+
+                    const msgEl = document.createElement('div');
+                    msgEl.className = 'text-secondary small text-truncate';
+                    msgEl.style.fontSize = '12px';
+                    msgEl.textContent = n.message || '';
+
+                    bodyWrap.append(metaRow, titleEl, msgEl);
+                    item.append(iconWrap, bodyWrap);
 
                     item.addEventListener('click', async function () {
                         if (!n.isRead) {
@@ -263,12 +301,20 @@ function initBackendSidebarActiveState() {
                     container.appendChild(item);
                 });
             } else {
-                container.innerHTML = `
-                    <div class="p-4 text-center text-muted">
-                        <i class="bi bi-bell-slash fs-3 d-block mb-2 text-secondary opacity-50"></i>
-                        <div class="fw-semibold small text-dark-emphasis">No new notifications</div>
-                        <div class="text-secondary small mt-1" style="font-size: 12px;">You are completely caught up on system notices.</div>
-                    </div>`;
+                container.replaceChildren();
+                const emptyWrap = document.createElement('div');
+                emptyWrap.className = 'p-4 text-center text-muted';
+                const bellIcon = document.createElement('i');
+                bellIcon.className = 'bi bi-bell-slash fs-3 d-block mb-2 text-secondary opacity-50';
+                const emptyTitle = document.createElement('div');
+                emptyTitle.className = 'fw-semibold small text-body-emphasis';
+                emptyTitle.textContent = 'No new notifications';
+                const emptySub = document.createElement('div');
+                emptySub.className = 'text-secondary small mt-1';
+                emptySub.style.fontSize = '12px';
+                emptySub.textContent = 'You are completely caught up on system notices.';
+                emptyWrap.append(bellIcon, emptyTitle, emptySub);
+                container.appendChild(emptyWrap);
             }
         } catch (e) {
             console.error('Error fetching notifications:', e);

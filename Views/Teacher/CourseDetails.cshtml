@@ -46,25 +46,25 @@
     <!-- Quick Metrics -->
     <div class="row g-3 mb-4">
         <div class="col-6 col-md-3">
-            <div class="p-3 bg-white rounded-3 border border-secondary border-opacity-10 text-center shadow-sm">
+            <div class="p-3 bg-body rounded-3 border border-secondary border-opacity-10 text-center shadow-sm">
                 <div class="fs-4 fw-bold text-primary">@Model.StudentCount</div>
                 <div class="text-muted text-xs">Enrolled Students</div>
             </div>
         </div>
         <div class="col-6 col-md-3">
-            <div class="p-3 bg-white rounded-3 border border-secondary border-opacity-10 text-center shadow-sm">
+            <div class="p-3 bg-body rounded-3 border border-secondary border-opacity-10 text-center shadow-sm">
                 <div class="fs-4 fw-bold text-info">@Model.ChapterCount</div>
                 <div class="text-muted text-xs">Curriculum Chapters</div>
             </div>
         </div>
         <div class="col-6 col-md-3">
-            <div class="p-3 bg-white rounded-3 border border-secondary border-opacity-10 text-center shadow-sm">
+            <div class="p-3 bg-body rounded-3 border border-secondary border-opacity-10 text-center shadow-sm">
                 <div class="fs-4 fw-bold text-warning">@Model.AssignmentCount</div>
                 <div class="text-muted text-xs">Assignments</div>
             </div>
         </div>
         <div class="col-6 col-md-3">
-            <div class="p-3 bg-white rounded-3 border border-secondary border-opacity-10 text-center shadow-sm">
+            <div class="p-3 bg-body rounded-3 border border-secondary border-opacity-10 text-center shadow-sm">
                 <div class="fs-4 fw-bold text-success">@Model.QuizCount</div>
                 <div class="text-muted text-xs">Quizzes</div>
             </div>
@@ -74,8 +74,8 @@
     <div class="row g-4">
         <!-- Curriculum Overview -->
         <div class="col-12 col-lg-6">
-            <div class="bg-white rounded-4 p-4 shadow-sm border border-secondary border-opacity-10 h-100">
-                <h3 class="fw-bold fs-5 text-dark mb-3">Curriculum Structure</h3>
+            <div class="bg-body rounded-4 p-4 shadow-sm border border-secondary border-opacity-10 h-100">
+                <h3 class="fw-bold fs-5 text-body mb-3">Curriculum Structure</h3>
                 @if (Model.Chapters != null && Model.Chapters.Any())
                 {
                     <div class="accordion" id="curriculumAccordion">
@@ -83,12 +83,12 @@
                         {
                             <div class="accordion-item mb-2 border rounded-3 overflow-hidden">
                                 <h2 class="accordion-header" id="heading_@ch.Id">
-                                    <button class="accordion-button collapsed py-3 text-dark fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#collapse_@ch.Id">
+                                    <button class="accordion-button collapsed py-3 text-body fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#collapse_@ch.Id">
                                         <i class="bi bi-folder-fill me-2 text-primary"></i> Chapter @ch.Position: @ch.Title (@ch.ItemCount items)
                                     </button>
                                 </h2>
                                 <div id="collapse_@ch.Id" class="accordion-collapse collapse" data-bs-parent="#curriculumAccordion">
-                                    <div class="accordion-body p-3 bg-light">
+                                    <div class="accordion-body p-3 bg-body-tertiary">
                                         @if (ch.Items != null && ch.Items.Any())
                                         {
                                             <ul class="list-group list-group-flush rounded-3">
@@ -131,9 +131,9 @@
 
         <!-- Student Roster -->
         <div class="col-12 col-lg-6">
-            <div class="bg-white rounded-4 p-4 shadow-sm border border-secondary border-opacity-10 h-100">
+            <div class="bg-body rounded-4 p-4 shadow-sm border border-secondary border-opacity-10 h-100">
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h3 class="fw-bold fs-5 text-dark mb-0">Enrolled Student Roster</h3>
+                    <h3 class="fw-bold fs-5 text-body mb-0">Enrolled Student Roster</h3>
                     <span class="badge bg-primary rounded-pill">@Model.StudentCount Students</span>
                 </div>
                 @if (Model.EnrolledStudents != null && Model.EnrolledStudents.Any())
@@ -241,15 +241,15 @@
                 <input type="hidden" name="CourseId" value="@Model.Id" />
                 <div class="modal-body">
                     <div class="mb-3">
-                        <label class="form-label small fw-semibold text-dark">Course</label>
-                        <input type="text" class="form-control form-control-sm bg-light" value="@Model.Code — @Model.Title" readonly />
+                        <label class="form-label small fw-semibold text-body">Course</label>
+                        <input type="text" class="form-control form-control-sm bg-body-tertiary" value="@Model.Code — @Model.Title" readonly />
                     </div>
                     <div class="mb-3">
-                        <label class="form-label small fw-semibold text-dark">Title <span class="text-danger">*</span></label>
+                        <label class="form-label small fw-semibold text-body">Title <span class="text-danger">*</span></label>
                         <input type="text" name="Title" class="form-control form-control-sm" placeholder="e.g. Extra office hours this Thursday" required minlength="3" maxlength="200" />
                     </div>
                     <div class="mb-3">
-                        <label class="form-label small fw-semibold text-dark">Message <span class="text-danger">*</span></label>
+                        <label class="form-label small fw-semibold text-body">Message <span class="text-danger">*</span></label>
                         <textarea name="Content" class="form-control form-control-sm" rows="4" placeholder="Announcement content for enrolled students..." required minlength="3" maxlength="4000"></textarea>
                     </div>
                     <div class="form-check">

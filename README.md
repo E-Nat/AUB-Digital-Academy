@@ -214,7 +214,7 @@ AUB-Digital-Academy/
 │   └── 📁 User/                      # Index, Create, Edit, Details, ResetPassword
 │
 ├── 📁 tests/
-│   └── 📁 AUBDigitalAcademy.Tests/   # Dedicated xUnit test project (66 tests)
+│   └── 📁 AUBDigitalAcademy.Tests/   # Dedicated xUnit test project (67 tests)
 │       ├── 📁 Infrastructure/        # TestWebApplicationFactory, TestDatabaseGuard, TestAuthHandler
 │       ├── 📁 LegacyRunners/         # 33 migrated integration test suites
 │       ├── 📁 Security/              # HttpEndpointSecurityTests (WebApplicationFactory HTTP/auth/CSRF)
@@ -239,7 +239,7 @@ The solution includes a dedicated xUnit test project ([`tests/AUBDigitalAcademy.
 # Build solution (App + Tests)
 dotnet build AUBDigitalAcademy.slnx
 
-# Run full xUnit test suite (66 tests: HTTP security, Admin ops, Essay quiz, Final grades, PDF reports, Login audit, Performance, and 33 legacy runners)
+# Run full xUnit test suite (67 tests: HTTP security, Admin ops, Essay quiz, Final grades, PDF reports, Login audit, Performance, and 33 legacy runners)
 dotnet test AUBDigitalAcademy.slnx --no-build
 ```
 

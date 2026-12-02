@@ -26,7 +26,7 @@
   14. `20261202201518_AddFinalGrades`
   15. `20261202205905_AddStudentTranscriptProfileFields`
 - **Test Suite (`dotnet test AUBDigitalAcademy.slnx -c Release --no-build` — Verified 2026-12-03):**
-  - **66/66 PASSED** (0 Failed, 0 Skipped) in `tests/AUBDigitalAcademy.Tests` using `TestWebApplicationFactory` against isolated `AUBDigitalAcademy_Test` (`TestDatabaseGuard` + `TestDatabaseInitializer`):
+  - **67/67 PASSED** (0 Failed, 0 Skipped) in `tests/AUBDigitalAcademy.Tests` using `TestWebApplicationFactory` against isolated `AUBDigitalAcademy_Test` (`TestDatabaseGuard` + `TestDatabaseInitializer`):
     - **`Security/HttpEndpointSecurityTests`**: Full HTTP pipeline verification of `[Authorize]`, role boundaries, login page validation script ordering, and security controls.
     - **`AdminOperationsTests`**: Admin-only authorization and end-to-end workflows for Schedule, Payments, Invoices, Payroll, Reports + CSV export, and Settings/Lookups.
     - **`EssayQuizTests`**: End-to-end `QuestionType.Essay` authoring, quiz draft auto-save, expiry handling, and manual faculty grading (`TeacherController.QuizSubmissions` / `GradeQuizSubmission`).

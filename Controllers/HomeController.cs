@@ -10,10 +10,12 @@ namespace AUBDigitalAcademy.Controllers;
 public class HomeController : Controller
 {
     private readonly ApplicationDbContext _context;
+    private readonly ILogger<HomeController>? _logger;
 
-    public HomeController(ApplicationDbContext context)
+    public HomeController(ApplicationDbContext context, ILogger<HomeController>? logger = null)
     {
         _context = context;
+        _logger = logger;
     }
 
     public async Task<IActionResult> Index()
@@ -48,8 +50,9 @@ public class HomeController : Controller
             ViewBag.TotalStudentsCount = totalStudentsCount > 0 ? totalStudentsCount : 1200;
             ViewBag.TotalProgramsCount = categories.SelectMany(c => c.Majors).Count();
         }
-        catch
+        catch (Exception ex)
         {
+            _logger?.LogError(ex, "Failed to load public catalog data for Home/Index; rendering fallback counts.");
             ViewBag.Categories = new List<Category>();
             ViewBag.Majors = new List<Major>();
             ViewBag.Courses = new List<Course>();

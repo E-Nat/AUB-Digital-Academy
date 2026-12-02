@@ -8,7 +8,7 @@
     <!-- Header -->
     <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
         <div>
-            <h1 class="h3 fw-bold text-dark mb-1">User Profile & Activity Details</h1>
+            <h1 class="h3 fw-bold text-body mb-1">User Profile & Activity Details</h1>
             <p class="text-muted mb-0">Comprehensive institutional record for @Model.FullName.</p>
         </div>
         <div class="d-flex gap-2">
@@ -42,7 +42,7 @@
                         </div>
                     }
 
-                    <h2 class="h4 fw-bold text-dark mb-1">@Model.FullName</h2>
+                    <h2 class="h4 fw-bold text-body mb-1">@Model.FullName</h2>
                     <p class="text-muted small mb-3">@Model.Email</p>
 
                     <div class="d-flex justify-content-center align-items-center gap-2 mb-4">
@@ -79,18 +79,18 @@
                         }
                     </div>
 
-                    <div class="text-start bg-light p-3 rounded-3 border">
+                    <div class="text-start bg-body-tertiary p-3 rounded-3 border">
                         <div class="mb-2">
                             <span class="text-muted small d-block">University ID</span>
-                            <span class="fw-semibold text-dark font-monospace">@(string.IsNullOrEmpty(Model.UniversityId) ? "Not Assigned" : Model.UniversityId)</span>
+                            <span class="fw-semibold text-body font-monospace">@(string.IsNullOrEmpty(Model.UniversityId) ? "Not Assigned" : Model.UniversityId)</span>
                         </div>
                         <div class="mb-2">
                             <span class="text-muted small d-block">Date of Birth</span>
-                            <span class="fw-medium text-dark small">@(Model.DateOfBirth.HasValue ? Model.DateOfBirth.Value.ToString("MMM dd, yyyy") : "Not Specified")</span>
+                            <span class="fw-medium text-body small">@(Model.DateOfBirth.HasValue ? Model.DateOfBirth.Value.ToString("MMM dd, yyyy") : "Not Specified")</span>
                         </div>
                         <div class="mb-2">
                             <span class="text-muted small d-block">Year of Study</span>
-                            <span class="fw-medium text-dark small">@(Model.YearOfStudy.HasValue ? $"Year {Model.YearOfStudy.Value}" : "Not Specified")</span>
+                            <span class="fw-medium text-body small">@(Model.YearOfStudy.HasValue ? $"Year {Model.YearOfStudy.Value}" : "Not Specified")</span>
                         </div>
                         <div class="mb-2">
                             <span class="text-muted small d-block">User Account GUID</span>
@@ -98,11 +98,11 @@
                         </div>
                         <div class="mb-2">
                             <span class="text-muted small d-block">Date Created</span>
-                            <span class="fw-medium text-dark small">@Model.CreatedAt.ToString("f")</span>
+                            <span class="fw-medium text-body small">@Model.CreatedAt.ToString("f")</span>
                         </div>
                         <div>
                             <span class="text-muted small d-block">Last Updated</span>
-                            <span class="fw-medium text-dark small">@Model.UpdatedAt.ToString("f")</span>
+                            <span class="fw-medium text-body small">@Model.UpdatedAt.ToString("f")</span>
                         </div>
                     </div>
 
@@ -113,7 +113,7 @@
                                 <i class="bi bi-award-fill me-1"></i> View / Print Official Transcript
                             </a>
                         }
-                        <a asp-action="ResetPassword" asp-route-id="@Model.Id" class="btn btn-outline-warning text-dark w-100 fw-medium">
+                        <a asp-action="ResetPassword" asp-route-id="@Model.Id" class="btn btn-outline-warning w-100 fw-medium">
                             <i class="bi bi-key-fill text-warning me-1"></i> Administrative Password Reset
                         </a>
                     </div>
@@ -125,9 +125,9 @@
         <div class="col-12 col-lg-8">
             @if (Model.Role == "Teacher")
             {
-                <div class="card border-0 shadow-sm rounded-3">
-                    <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
-                        <h3 class="h5 fw-bold text-dark mb-0">
+                <div class="card border-0 shadow-sm rounded-3 bg-body">
+                    <div class="card-header bg-transparent py-3 border-bottom d-flex align-items-center justify-content-between">
+                        <h3 class="h5 fw-bold text-body mb-0">
                             <i class="bi bi-journal-bookmark-fill text-primary me-2"></i>Taught Courses (@Model.TaughtCourses.Count)
                         </h3>
                     </div>
@@ -150,13 +150,13 @@
                                         {
                                             <tr>
                                                 <td class="ps-4">
-                                                    <div class="fw-semibold text-dark">@c.CourseCode</div>
+                                                    <div class="fw-semibold text-body">@c.CourseCode</div>
                                                     <div class="small text-muted">@c.CourseTitle</div>
                                                 </td>
                                                 <td class="small">@c.MajorName</td>
                                                 <td class="small">@c.SemesterName</td>
                                                 <td>
-                                                    <span class="badge bg-light text-dark border">
+                                                    <span class="badge bg-body-tertiary text-body border">
                                                         <i class="bi bi-people-fill text-primary me-1"></i>@c.EnrollmentCount Students
                                                     </span>
                                                 </td>
@@ -189,9 +189,9 @@
             }
             else if (Model.Role == "Student")
             {
-                <div class="card border-0 shadow-sm rounded-3">
-                    <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
-                        <h3 class="h5 fw-bold text-dark mb-0">
+                <div class="card border-0 shadow-sm rounded-3 bg-body">
+                    <div class="card-header bg-transparent py-3 border-bottom d-flex align-items-center justify-content-between">
+                        <h3 class="h5 fw-bold text-body mb-0">
                             <i class="bi bi-mortarboard-fill text-success me-2"></i>Enrolled Courses (@Model.EnrolledCourses.Count)
                         </h3>
                     </div>
@@ -214,7 +214,7 @@
                                         {
                                             <tr>
                                                 <td class="ps-4">
-                                                    <div class="fw-semibold text-dark">@e.CourseCode</div>
+                                                    <div class="fw-semibold text-body">@e.CourseCode</div>
                                                     <div class="small text-muted">@e.CourseTitle</div>
                                                 </td>
                                                 <td class="small">@e.TeacherName</td>
@@ -224,7 +224,7 @@
                                                         <div class="progress flex-grow-1" style="height: 6px;">
                                                             <div class="progress-bar bg-success" role="progressbar" style="width: @e.ProgressPercentage%;" aria-valuenow="@e.ProgressPercentage" aria-valuemin="0" aria-valuemax="100"></div>
                                                         </div>
-                                                        <span class="small fw-semibold text-dark">@e.ProgressPercentage%</span>
+                                                        <span class="small fw-semibold text-body">@e.ProgressPercentage%</span>
                                                     </div>
                                                 </td>
                                                 <td>
@@ -256,10 +256,10 @@
             }
             else
             {
-                <div class="card border-0 shadow-sm rounded-3">
+                <div class="card border-0 shadow-sm rounded-3 bg-body">
                     <div class="card-body p-4 text-center">
                         <i class="bi bi-shield-check text-purple display-4 mb-3 d-block" style="color: #6b21a8;"></i>
-                        <h3 class="h5 fw-bold text-dark mb-2">System Administrator Privileges</h3>
+                        <h3 class="h5 fw-bold text-body mb-2">System Administrator Privileges</h3>
                         <p class="text-muted max-w-md mx-auto" style="max-width: 450px;">
                             This user holds complete administrative access over institutional configuration, course catalogs, faculty management, and student rosters.
                         </p>

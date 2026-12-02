@@ -2,7 +2,7 @@
 
 > **Verified Against Source Code:** 2026-12-03  
 > **Reference Specification:** [`docs/project.md`](./project.md)  
-> **Test Verification:** `dotnet test AUBDigitalAcademy.slnx -c Release --no-build` (**66/66 PASSED**)  
+> **Test Verification:** `dotnet test AUBDigitalAcademy.slnx -c Release --no-build` (**67/67 PASSED**)  
 > **Status Legend:**
 > - **Implemented** — Functional end-to-end (UI + Controller + Service + DB)
 > - **Partial** — Data/backend exists, or core works with bugs/missing sub-parts
