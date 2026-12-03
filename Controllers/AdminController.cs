@@ -177,21 +177,84 @@ public class AdminController : Controller
     // ==========================================
 
     [HttpGet]
-    public IActionResult Academic()
+    public async Task<IActionResult> Academic()
     {
-        return RedirectToAction("Course", "Academic");
+        ViewData["Title"] = "Academic Management";
+        ViewData["ActivePage"] = "Academic";
+
+        var viewModel = _adminService != null
+            ? await _adminService.GetAcademicOverviewAsync()
+            : new AdminAcademicOverviewViewModel();
+
+        return View(viewModel);
     }
 
     [HttpGet]
-    public IActionResult Exams()
+    public async Task<IActionResult> Exams(
+        string? search = null,
+        int? courseId = null,
+        string? status = null,
+        int page = 1,
+        int pageSize = 20)
     {
-        return RedirectToAction("Course", "Academic");
+        ViewData["Title"] = "Exam & Quiz Management";
+        ViewData["ActivePage"] = "Exams";
+
+        var viewModel = _adminService != null
+            ? await _adminService.GetExamQuizOverviewAsync(search, courseId, status, page, pageSize)
+            : new AdminExamQuizOverviewViewModel();
+
+        ViewBag.Pagination = new PaginationViewModel
+        {
+            Page = viewModel.Page,
+            PageSize = viewModel.PageSize,
+            TotalCount = viewModel.FilteredTotalCount,
+            Action = nameof(Exams),
+            Controller = "Admin",
+            ItemLabel = "exams & quizzes",
+            RouteValues = new Dictionary<string, string?>
+            {
+                ["search"] = string.IsNullOrWhiteSpace(viewModel.Search) ? null : viewModel.Search,
+                ["courseId"] = viewModel.CourseId?.ToString(),
+                ["status"] = viewModel.SelectedStatus
+            }
+        };
+
+        return View(viewModel);
     }
 
     [HttpGet]
-    public IActionResult Teachers()
+    public async Task<IActionResult> Teachers(
+        string? role = null,
+        string? search = null,
+        bool? status = null,
+        int page = 1,
+        int pageSize = 20)
     {
-        return RedirectToAction("Index", "User", new { role = "Teacher" });
+        ViewData["Title"] = "Teacher Management";
+        ViewData["ActivePage"] = "Teachers";
+
+        var viewModel = _adminService != null
+            ? await _adminService.GetTeacherManagementAsync(role, search, status, page, pageSize)
+            : new AdminTeacherManagementViewModel();
+
+        ViewBag.Pagination = new PaginationViewModel
+        {
+            Page = viewModel.Page,
+            PageSize = viewModel.PageSize,
+            TotalCount = viewModel.FilteredTotalCount,
+            Action = nameof(Teachers),
+            Controller = "Admin",
+            ItemLabel = "faculty members",
+            RouteValues = new Dictionary<string, string?>
+            {
+                ["role"] = viewModel.SelectedRole,
+                ["search"] = string.IsNullOrWhiteSpace(viewModel.Search) ? null : viewModel.Search,
+                ["status"] = viewModel.Status?.ToString().ToLowerInvariant()
+            }
+        };
+
+        return View(viewModel);
     }
 
     private string? GetCurrentAdminId() => _userManager?.GetUserId(User);

@@ -15,4 +15,17 @@ public interface IAdminService
         string? method = null,
         int page = 1,
         int pageSize = 20);
+    Task<AdminTeacherManagementViewModel> GetTeacherManagementAsync(
+        string? role = null,
+        string? search = null,
+        bool? status = null,
+        int page = 1,
+        int pageSize = 20);
+    Task<AdminAcademicOverviewViewModel> GetAcademicOverviewAsync();
+    Task<AdminExamQuizOverviewViewModel> GetExamQuizOverviewAsync(
+        string? search = null,
+        int? courseId = null,
+        string? status = null,
+        int page = 1,
+        int pageSize = 20);
 }

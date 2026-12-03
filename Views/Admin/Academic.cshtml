@@ -1,0 +1,705 @@
+@model AUBDigitalAcademy.Models.ViewModels.AdminAcademicOverviewViewModel
+@using AUBDigitalAcademy.Models.Enums
+@inject AUBDigitalAcademy.Services.Interfaces.IHtmlSanitizationService HtmlSanitizer
+@{
+    ViewData["Title"] = "Academic Management";
+    ViewData["ActivePage"] = "Academic";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
+    <style>
+        /* Hero Header Banner */
+        .acad-hero-header {
+            position: relative;
+            overflow: hidden;
+            border-radius: 16px;
+            padding: 1.35rem 1.6rem;
+            margin-bottom: 1.15rem;
+            background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 55%, #eef2ff 100%);
+            border: 1px solid #dbeafe;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        [data-bs-theme="dark"] .acad-hero-header {
+            background: radial-gradient(circle at 80% 15%, rgba(59, 130, 246, 0.28), transparent 55%),
+                        radial-gradient(circle at 12% 90%, rgba(99, 102, 241, 0.2), transparent 50%),
+                        linear-gradient(135deg, #0b1120 0%, #111a36 100%);
+            border-color: rgba(59, 130, 246, 0.24);
+        }
+        .acad-hero-icon {
+            width: 56px;
+            height: 56px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.7rem;
+            color: #ffffff;
+            background: linear-gradient(135deg, #3b82f6 0%, #4f46e5 100%);
+            box-shadow: 0 8px 22px rgba(59, 130, 246, 0.35);
+            flex-shrink: 0;
+        }
+        .acad-structure-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            padding: 0.2rem 0.65rem;
+            border-radius: 999px;
+            background: rgba(37, 99, 235, 0.12);
+            color: #1d4ed8;
+            border: 1px solid rgba(37, 99, 235, 0.24);
+        }
+        [data-bs-theme="dark"] .acad-structure-pill {
+            background: rgba(59, 130, 246, 0.18);
+            color: #93c5fd;
+            border-color: rgba(96, 165, 250, 0.32);
+        }
+        .acad-nav-btn {
+            border-radius: 10px;
+            padding: 0.48rem 0.9rem;
+            font-size: 0.85rem;
+            font-weight: 600;
+            border: 1px solid var(--bs-border-color, #cbd5e1);
+            background: rgba(255, 255, 255, 0.85);
+            color: var(--bs-body-color);
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            text-decoration: none;
+            transition: all 0.15s ease;
+        }
+        [data-bs-theme="dark"] .acad-nav-btn {
+            background: rgba(15, 23, 42, 0.65);
+            border-color: rgba(148, 163, 184, 0.22);
+            color: #e2e8f0;
+        }
+        .acad-nav-btn:hover {
+            border-color: #3b82f6;
+            color: #3b82f6;
+        }
+        .acad-catalog-btn {
+            border-radius: 10px;
+            padding: 0.5rem 1rem;
+            font-size: 0.85rem;
+            font-weight: 600;
+            border: none;
+            color: #ffffff !important;
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            text-decoration: none;
+            transition: transform 0.15s ease;
+        }
+        .acad-catalog-btn:hover {
+            transform: translateY(-1px);
+        }
+
+        /* Active Term Banner */
+        .acad-term-banner {
+            position: relative;
+            overflow: hidden;
+            border-radius: 14px;
+            padding: 1.15rem 1.45rem;
+            margin-bottom: 1.15rem;
+            color: #ffffff;
+            background: radial-gradient(circle at 86% 30%, rgba(147, 197, 253, 0.25), transparent 48%),
+                        linear-gradient(125deg, #1d4ed8 0%, #2563eb 52%, #1e40af 100%);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+            box-shadow: 0 10px 26px rgba(30, 64, 175, 0.26);
+        }
+        .acad-term-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 13px;
+            background: rgba(255, 255, 255, 0.18);
+            border: 1px solid rgba(255, 255, 255, 0.26);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            flex-shrink: 0;
+        }
+        .acad-manage-sem-btn {
+            background: rgba(15, 23, 42, 0.34);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: #ffffff !important;
+            border-radius: 10px;
+            padding: 0.5rem 0.95rem;
+            font-size: 0.85rem;
+            font-weight: 600;
+            backdrop-filter: blur(8px);
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+        }
+        .acad-manage-sem-btn:hover {
+            background: rgba(15, 23, 42, 0.5);
+        }
+
+        /* 4 Clickable Colored KPI Cards */
+        .acad-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.25rem;
+        }
+        @@media (max-width: 1199.98px) {
+            .acad-kpi-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+        @@media (max-width: 575.98px) {
+            .acad-kpi-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .acad-kpi-card {
+            border-radius: 14px;
+            padding: 1.1rem 1.2rem;
+            border: 1px solid transparent;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            text-decoration: none;
+            transition: transform 0.16s ease, box-shadow 0.16s ease;
+        }
+        .acad-kpi-card:hover {
+            transform: translateY(-2px);
+        }
+        .acad-kpi-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 13px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.35rem;
+            color: #ffffff;
+            flex-shrink: 0;
+        }
+        .acad-kpi-indigo {
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+            border-color: #c7d2fe;
+        }
+        .acad-kpi-indigo .acad-kpi-icon { background: linear-gradient(135deg, #6366f1, #4f46e5); box-shadow: 0 4px 12px rgba(79, 70, 229, 0.32); }
+        .acad-kpi-green {
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+            border-color: #a7f3d0;
+        }
+        .acad-kpi-green .acad-kpi-icon { background: linear-gradient(135deg, #22c55e, #16a34a); box-shadow: 0 4px 12px rgba(22, 163, 74, 0.32); }
+        .acad-kpi-amber {
+            background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+            border-color: #fed7aa;
+        }
+        .acad-kpi-amber .acad-kpi-icon { background: linear-gradient(135deg, #f97316, #ea580c); box-shadow: 0 4px 12px rgba(234, 88, 12, 0.32); }
+        .acad-kpi-cyan {
+            background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%);
+            border-color: #a5f3fc;
+        }
+        .acad-kpi-cyan .acad-kpi-icon { background: linear-gradient(135deg, #06b6d4, #0284c7); box-shadow: 0 4px 12px rgba(2, 132, 199, 0.32); }
+
+        [data-bs-theme="dark"] .acad-kpi-indigo {
+            background: linear-gradient(135deg, rgba(79, 70, 229, 0.28) 0%, rgba(15, 23, 42, 0.92) 88%);
+            border-color: rgba(129, 140, 248, 0.35);
+        }
+        [data-bs-theme="dark"] .acad-kpi-green {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.24) 0%, rgba(15, 23, 42, 0.92) 88%);
+            border-color: rgba(52, 211, 153, 0.32);
+        }
+        [data-bs-theme="dark"] .acad-kpi-amber {
+            background: linear-gradient(135deg, rgba(234, 88, 12, 0.24) 0%, rgba(15, 23, 42, 0.92) 88%);
+            border-color: rgba(249, 115, 22, 0.35);
+        }
+        [data-bs-theme="dark"] .acad-kpi-cyan {
+            background: linear-gradient(135deg, rgba(14, 165, 233, 0.26) 0%, rgba(15, 23, 42, 0.92) 88%);
+            border-color: rgba(56, 189, 248, 0.35);
+        }
+        .acad-kpi-title {
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #475569;
+        }
+        [data-bs-theme="dark"] .acad-kpi-title {
+            color: #cbd5e1;
+        }
+        .acad-kpi-num {
+            font-size: 1.65rem;
+            font-weight: 800;
+            line-height: 1.1;
+            color: #0f172a;
+            margin: 0.18rem 0;
+        }
+        [data-bs-theme="dark"] .acad-kpi-num {
+            color: #ffffff;
+        }
+        .acad-kpi-sub {
+            font-size: 0.74rem;
+            color: #64748b;
+        }
+        [data-bs-theme="dark"] .acad-kpi-sub {
+            color: #94a3b8;
+        }
+
+        /* Section Shells & Table Accents */
+        .acad-section-card {
+            background: var(--bs-body-bg, #ffffff);
+            border: 1px solid var(--bs-border-color, #e2e8f0);
+            border-radius: 16px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+        [data-bs-theme="dark"] .acad-section-card {
+            background: #121728;
+            border-color: #252b45;
+        }
+        .acad-section-header {
+            padding: 0.9rem 1.25rem;
+            border-bottom: 1px solid var(--bs-border-color, #e2e8f0);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+        }
+        [data-bs-theme="dark"] .acad-section-header {
+            border-bottom-color: #252b45;
+            background: rgba(255, 255, 255, 0.02);
+        }
+        .acad-section-footer {
+            margin-top: auto;
+            padding: 0.7rem 1.25rem;
+            border-top: 1px solid var(--bs-border-color, #e2e8f0);
+            font-size: 0.78rem;
+            color: var(--bs-secondary-color, #64748b);
+        }
+        [data-bs-theme="dark"] .acad-section-footer {
+            border-top-color: #252b45;
+        }
+        .acad-tile-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.95rem;
+            flex-shrink: 0;
+        }
+        .acad-action-pill {
+            border-radius: 8px;
+            padding: 0.3rem 0.72rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            border: 1px solid var(--bs-border-color, #cbd5e1);
+            background: var(--bs-tertiary-bg, #f8fafc);
+            color: var(--bs-body-color);
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+        [data-bs-theme="dark"] .acad-action-pill {
+            background: #1a2138;
+            border-color: #2d3859;
+            color: #e2e8f0;
+        }
+        .acad-action-pill:hover {
+            border-color: #3b82f6;
+            color: #3b82f6;
+        }
+    </style>
+}
+
+<div class="container-fluid p-0">
+    <!-- Hero Header -->
+    <div class="acad-hero-header">
+        <div class="d-flex align-items-center gap-3">
+            <div class="acad-hero-icon">
+                <i class="bi bi-mortarboard-fill"></i>
+            </div>
+            <div>
+                <div class="mb-1">
+                    <span class="acad-structure-pill">
+                        <i class="bi bi-stars"></i> Institutional Structure
+                    </span>
+                </div>
+                <h1 class="h3 fw-bold text-body mb-1">Academic Management</h1>
+                <p class="text-muted small mb-0">Configure academic categories, degree majors, active semesters, and curriculum blueprints.</p>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a asp-controller="Academic" asp-action="Category" class="acad-nav-btn">
+                <i class="bi bi-grid-fill text-primary"></i>
+                <span>Categories</span>
+            </a>
+            <a asp-controller="Academic" asp-action="Major" class="acad-nav-btn">
+                <i class="bi bi-mortarboard text-info"></i>
+                <span>Majors</span>
+            </a>
+            <a asp-controller="Academic" asp-action="Semester" class="acad-nav-btn">
+                <i class="bi bi-calendar3 text-warning"></i>
+                <span>Semesters</span>
+            </a>
+            <a asp-controller="Academic" asp-action="Course" class="acad-catalog-btn">
+                <i class="bi bi-journal-bookmark-fill"></i>
+                <span>Course Catalog</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Active Term Highlight Banner -->
+    <div class="acad-term-banner">
+        <div class="d-flex align-items-center gap-3">
+            <div class="acad-term-icon">
+                <i class="bi bi-calendar2-week-fill"></i>
+            </div>
+            @if (Model.CurrentSemester != null)
+            {
+                <div>
+                    <div class="small fw-semibold opacity-75">Current Active Semester</div>
+                    <div class="fs-5 fw-bold d-flex align-items-center gap-2 flex-wrap my-1">
+                        <span>@Model.CurrentSemester.Name</span>
+                        <span class="badge rounded-pill font-monospace" style="background-color: #16a34a; color: #ffffff;">@Model.CurrentSemester.Code</span>
+                    </div>
+                    <div class="small opacity-90">
+                        <i class="bi bi-calendar-event me-1"></i>
+                        @Model.CurrentSemester.StartDate.ToString("MMM dd, yyyy") &ndash; @Model.CurrentSemester.EndDate.ToString("MMM dd, yyyy")
+                        &bull; @Model.CurrentSemester.CoursesCount active course(s)
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div>
+                    <div class="small fw-semibold opacity-75">Current Active Semester</div>
+                    <div class="fs-5 fw-bold my-1">No Current Semester Selected</div>
+                    <div class="small opacity-85">Select or create an active semester to organize current enrollments and courses.</div>
+                </div>
+            }
+        </div>
+        <a asp-controller="Academic" asp-action="Semester" class="acad-manage-sem-btn">
+            <i class="bi bi-calendar-check"></i>
+            <span>Manage Semesters</span>
+            <i class="bi bi-arrow-right"></i>
+        </a>
+    </div>
+
+    <!-- 4 Clickable Academic KPI Cards -->
+    <div class="acad-kpi-grid">
+        <a asp-controller="Academic" asp-action="Category" class="acad-kpi-card acad-kpi-indigo">
+            <div class="d-flex align-items-center gap-3">
+                <div class="acad-kpi-icon">
+                    <i class="bi bi-book-fill"></i>
+                </div>
+                <div>
+                    <div class="acad-kpi-title">Categories</div>
+                    <div class="acad-kpi-num">@Model.TotalCategories</div>
+                    <div class="acad-kpi-sub">Academic faculties &amp; departments</div>
+                </div>
+            </div>
+            <i class="bi bi-chevron-right text-muted"></i>
+        </a>
+
+        <a asp-controller="Academic" asp-action="Major" class="acad-kpi-card acad-kpi-green">
+            <div class="d-flex align-items-center gap-3">
+                <div class="acad-kpi-icon">
+                    <i class="bi bi-people-fill"></i>
+                </div>
+                <div>
+                    <div class="acad-kpi-title">Degree Majors</div>
+                    <div class="acad-kpi-num">@Model.TotalMajors</div>
+                    <div class="acad-kpi-sub">Programs across categories</div>
+                </div>
+            </div>
+            <i class="bi bi-chevron-right text-muted"></i>
+        </a>
+
+        <a asp-controller="Academic" asp-action="Semester" class="acad-kpi-card acad-kpi-amber">
+            <div class="d-flex align-items-center gap-3">
+                <div class="acad-kpi-icon">
+                    <i class="bi bi-mortarboard-fill"></i>
+                </div>
+                <div>
+                    <div class="acad-kpi-title">Semesters</div>
+                    <div class="acad-kpi-num">@Model.TotalSemesters</div>
+                    <div class="acad-kpi-sub">Configured academic terms</div>
+                </div>
+            </div>
+            <i class="bi bi-chevron-right text-muted"></i>
+        </a>
+
+        <a asp-controller="Academic" asp-action="Course" class="acad-kpi-card acad-kpi-cyan">
+            <div class="d-flex align-items-center gap-3">
+                <div class="acad-kpi-icon">
+                    <i class="bi bi-box-seam-fill"></i>
+                </div>
+                <div>
+                    <div class="acad-kpi-title">Curriculum Modules</div>
+                    <div class="acad-kpi-num">@Model.TotalChapters</div>
+                    <div class="acad-kpi-sub">@Model.PublishedCourses of @Model.TotalCourses courses published</div>
+                </div>
+            </div>
+            <i class="bi bi-chevron-right text-muted"></i>
+        </a>
+    </div>
+
+    <!-- Categories & Degree Majors Split -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-5">
+            <div class="acad-section-card shadow-sm">
+                <div class="acad-section-header">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-grid-fill text-primary"></i>
+                        <h6 class="fw-bold text-body mb-0">Academic Categories</h6>
+                    </div>
+                    <a asp-controller="Academic" asp-action="Category" class="acad-action-pill">
+                        <span>Manage</span>
+                        <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-4">Category</th>
+                                <th class="text-center">Majors</th>
+                                <th class="text-center">Courses</th>
+                                <th class="text-end pe-4">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Model.Categories.Any())
+                            {
+                                <tr>
+                                    <td colspan="4" class="text-center py-4 text-muted small">No academic categories configured yet.</td>
+                                </tr>
+                            }
+                            else
+                            {
+                                var catIdx = 0;
+                                foreach (var cat in Model.Categories)
+                                {
+                                    catIdx++;
+                                    var isEven = catIdx % 2 == 0;
+                                    <tr>
+                                        <td class="ps-4">
+                                            <div class="d-flex align-items-center gap-2">
+                                                <span class="acad-tile-icon @(isEven ? "bg-success-subtle text-success" : "bg-primary-subtle text-primary")">
+                                                    <i class="bi @(isEven ? "bi-pc-display" : "bi-bank2")"></i>
+                                                </span>
+                                                <span class="fw-semibold text-body">@cat.Name</span>
+                                            </div>
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge bg-primary rounded-pill px-2">@cat.MajorsCount</span>
+                                        </td>
+                                        <td class="text-center fw-semibold text-body">@cat.CoursesCount</td>
+                                        <td class="text-end pe-4">
+                                            <a asp-controller="Academic" asp-action="Category" class="acad-action-pill" title="Manage Categories">
+                                                <i class="bi bi-pencil"></i>
+                                            </a>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="acad-section-footer">
+                    Showing @(Model.Categories.Any() ? $"1\u2013{Model.Categories.Count} of {Model.Categories.Count}" : "0") categories
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="acad-section-card shadow-sm">
+                <div class="acad-section-header">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-mortarboard-fill text-info"></i>
+                        <h6 class="fw-bold text-body mb-0">Degree Majors</h6>
+                    </div>
+                    <a asp-controller="Academic" asp-action="Major" class="acad-action-pill">
+                        <span>Manage</span>
+                        <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-4">Code</th>
+                                <th>Major</th>
+                                <th>Category</th>
+                                <th class="text-center">Courses</th>
+                                <th class="text-center">Status</th>
+                                <th class="text-end pe-4">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Model.Majors.Any())
+                            {
+                                <tr>
+                                    <td colspan="6" class="text-center py-4 text-muted small">No majors configured yet.</td>
+                                </tr>
+                            }
+                            else
+                            {
+                                foreach (var m in Model.Majors)
+                                {
+                                    <tr>
+                                        <td class="ps-4">
+                                            <span class="badge bg-body-tertiary text-body border font-monospace">@m.Code</span>
+                                        </td>
+                                        <td class="fw-semibold text-body">@m.Name</td>
+                                        <td class="small text-muted">@m.CategoryName</td>
+                                        <td class="text-center fw-semibold text-body">@m.CoursesCount</td>
+                                        <td class="text-center">
+                                            <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-2 py-1 d-inline-flex align-items-center gap-1">
+                                                <span class="dash-live-dot" style="width: 5px; height: 5px;"></span>
+                                                <span>Active</span>
+                                            </span>
+                                        </td>
+                                        <td class="text-end pe-4">
+                                            <a asp-controller="Academic" asp-action="Major" class="acad-action-pill" title="Manage Majors">
+                                                <i class="bi bi-pencil"></i>
+                                            </a>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="acad-section-footer">
+                    Showing @(Model.Majors.Any() ? $"1\u2013{Model.Majors.Count} of {Model.Majors.Count}" : "0") majors
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Course Curriculum Directory -->
+    <div class="acad-section-card shadow-sm mb-4">
+        <div class="acad-section-header">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-layers-fill text-warning"></i>
+                <h6 class="fw-bold text-body mb-0">Course Curriculum Directory</h6>
+                <span class="badge bg-primary rounded-pill">@Model.Courses.Count</span>
+            </div>
+            <a asp-controller="Academic" asp-action="Course" class="acad-action-pill">
+                <i class="bi bi-journal-text"></i>
+                <span>Open Course Catalog</span>
+                <i class="bi bi-arrow-right"></i>
+            </a>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-4" style="min-width: 240px;">Course</th>
+                        <th style="min-width: 150px;">Major &amp; Semester</th>
+                        <th style="min-width: 180px;">Lead Teacher</th>
+                        <th class="text-center">Modules</th>
+                        <th class="text-center">Status</th>
+                        <th class="text-end pe-4">Curriculum</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Courses.Any())
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center py-4 text-muted small">No courses exist in the catalog yet.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var c in Model.Courses)
+                        {
+                            var teacherSafeAvatar = HtmlSanitizer.SanitizeResourceUrl(c.TeacherAvatar);
+                            var teacherInitial = string.IsNullOrWhiteSpace(c.TeacherName) ? "T" : c.TeacherName.Trim().Substring(0, 1).ToUpperInvariant();
+                            <tr>
+                                <td class="ps-4">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <span class="acad-tile-icon bg-primary-subtle text-primary border border-primary-subtle">
+                                            <i class="bi bi-code-slash"></i>
+                                        </span>
+                                        <div>
+                                            <div class="fw-semibold text-body">@c.Title</div>
+                                            <div class="small text-muted font-monospace">@c.Code</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1 font-monospace" title="@c.MajorName · @c.SemesterName">
+                                        @c.MajorCode &bull; @c.SemesterCode
+                                    </span>
+                                </td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        @if (!string.IsNullOrEmpty(teacherSafeAvatar))
+                                        {
+                                            <img src="@teacherSafeAvatar" alt="@c.TeacherName" class="rounded-circle border" width="28" height="28" style="object-fit: cover;" />
+                                        }
+                                        else
+                                        {
+                                            <span class="rounded-circle d-inline-flex align-items-center justify-content-center fw-bold bg-primary-subtle text-primary border border-primary-subtle"
+                                                  style="width: 28px; height: 28px; font-size: 0.75rem;">@teacherInitial</span>
+                                        }
+                                        <span class="small fw-medium text-body">@c.TeacherName</span>
+                                    </div>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-primary rounded-pill px-2">@c.ChaptersCount</span>
+                                </td>
+                                <td class="text-center">
+                                    @if (c.Status == CourseStatus.Published)
+                                    {
+                                        <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-2 py-1 d-inline-flex align-items-center gap-1">
+                                            <span class="dash-live-dot" style="width: 5px; height: 5px;"></span>
+                                            <span>Published</span>
+                                        </span>
+                                    }
+                                    else if (c.Status == CourseStatus.Draft)
+                                    {
+                                        <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 rounded-pill px-2 py-1">Draft</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary-subtle text-secondary border rounded-pill px-2 py-1">Archived</span>
+                                    }
+                                </td>
+                                <td class="text-end pe-4">
+                                    <a asp-controller="Academic" asp-action="Curriculum" asp-route-id="@c.CourseId"
+                                       class="acad-action-pill">
+                                        <i class="bi bi-eye"></i>
+                                        <span>Build Curriculum</span>
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="acad-section-footer">
+            Showing @(Model.Courses.Any() ? $"1\u2013{Model.Courses.Count} of {Model.Courses.Count}" : "0") courses
+        </div>
+    </div>
+</div>

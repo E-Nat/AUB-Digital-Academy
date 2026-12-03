@@ -473,4 +473,433 @@ public class AdminService : IAdminService
             AvailableMethods = availableMethods
         };
     }
+
+    public async Task<AdminTeacherManagementViewModel> GetTeacherManagementAsync(
+        string? role = null,
+        string? search = null,
+        bool? status = null,
+        int page = 1,
+        int pageSize = 20)
+    {
+        var normalizedPageSize = Math.Clamp(pageSize, 1, 100);
+        var normalizedPage = Math.Max(1, page);
+        var selectedRole = string.Equals(role, "Teacher", StringComparison.OrdinalIgnoreCase)
+            ? "Teacher"
+            : string.Equals(role, "Assistance", StringComparison.OrdinalIgnoreCase)
+                ? "Assistance"
+                : "All";
+
+        // 1. Faculty role assignments (Teachers & Teaching Assistants)
+        var facultyRoleRows = await (
+            from ur in _context.UserRoles.AsNoTracking()
+            join r in _context.Roles.AsNoTracking() on ur.RoleId equals r.Id
+            where r.Name == "Teacher" || r.Name == "Assistance"
+            select new { ur.UserId, RoleName = r.Name! }
+        ).ToListAsync();
+
+        var roleByUserId = facultyRoleRows
+            .GroupBy(x => x.UserId)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Any(x => x.RoleName == "Teacher") ? "Teacher" : "Assistance");
+
+        var allFacultyIds = roleByUserId.Keys.ToList();
+        var totalTeachers = roleByUserId.Values.Count(r => r == "Teacher");
+        var totalAssistants = roleByUserId.Values.Count(r => r == "Assistance");
+
+        var activeFaculty = allFacultyIds.Count == 0
+            ? 0
+            : await _context.Users.AsNoTracking()
+                .CountAsync(u => allFacultyIds.Contains(u.Id) && u.IsActive);
+
+        var totalTaughtAssignments = allFacultyIds.Count == 0
+            ? 0
+            : await _context.Courses.AsNoTracking()
+                .CountAsync(c => allFacultyIds.Contains(c.TeacherId));
+
+        var totalAssistedAssignments = allFacultyIds.Count == 0
+            ? 0
+            : await _context.CourseAssistants.AsNoTracking()
+                .CountAsync(ca => allFacultyIds.Contains(ca.AssistantId));
+
+        // 2. Apply selected filters
+        var targetIds = selectedRole == "All"
+            ? allFacultyIds
+            : roleByUserId.Where(kv => kv.Value == selectedRole).Select(kv => kv.Key).ToList();
+
+        var query = _context.Users
+            .AsNoTracking()
+            .Where(u => targetIds.Contains(u.Id));
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(u =>
+                (u.FullName != null && u.FullName.ToLower().Contains(term)) ||
+                (u.Email != null && u.Email.ToLower().Contains(term)) ||
+                (u.UniversityId != null && u.UniversityId.ToLower().Contains(term)));
+        }
+
+        if (status.HasValue)
+        {
+            query = query.Where(u => u.IsActive == status.Value);
+        }
+
+        var filteredCount = await query.CountAsync();
+        var totalPages = Math.Max(1, (int)Math.Ceiling((double)filteredCount / normalizedPageSize));
+        if (normalizedPage > totalPages)
+        {
+            normalizedPage = totalPages;
+        }
+
+        var pagedUsers = await query
+            .OrderByDescending(u => u.TaughtCourses.Count + u.AssistedCourses.Count)
+            .ThenBy(u => u.FullName)
+            .Skip((normalizedPage - 1) * normalizedPageSize)
+            .Take(normalizedPageSize)
+            .Select(u => new
+            {
+                u.Id,
+                u.FullName,
+                u.Email,
+                u.UniversityId,
+                u.IsActive,
+                u.CreatedAt
+            })
+            .ToListAsync();
+
+        var pagedUserIds = pagedUsers.Select(u => u.Id).ToList();
+
+        var taughtCourses = pagedUserIds.Count == 0
+            ? new List<TeacherCourseProjection>()
+            : await _context.Courses
+                .AsNoTracking()
+                .Where(c => pagedUserIds.Contains(c.TeacherId))
+                .OrderBy(c => c.Code)
+                .Select(c => new TeacherCourseProjection
+                {
+                    UserId = c.TeacherId,
+                    CourseId = c.Id,
+                    Code = c.Code,
+                    Title = c.Title,
+                    ActiveEnrollmentsCount = c.Enrollments.Count
+                })
+                .ToListAsync();
+
+        var assistedCourses = pagedUserIds.Count == 0
+            ? new List<TeacherCourseProjection>()
+            : await _context.CourseAssistants
+                .AsNoTracking()
+                .Where(ca => pagedUserIds.Contains(ca.AssistantId))
+                .OrderBy(ca => ca.Course.Code)
+                .Select(ca => new TeacherCourseProjection
+                {
+                    UserId = ca.AssistantId,
+                    CourseId = ca.CourseId,
+                    Code = ca.Course.Code,
+                    Title = ca.Course.Title,
+                    CanGrade = ca.CanGrade,
+                    ActiveEnrollmentsCount = ca.Course.Enrollments.Count
+                })
+                .ToListAsync();
+
+        var taughtLookup = taughtCourses.ToLookup(x => x.UserId);
+        var assistedLookup = assistedCourses.ToLookup(x => x.UserId);
+
+        var items = new List<AdminTeacherItemViewModel>(pagedUsers.Count);
+        foreach (var u in pagedUsers)
+        {
+            var taught = taughtLookup[u.Id].ToList();
+            var assisted = assistedLookup[u.Id].ToList();
+
+            var chips = new List<TeacherCourseAssignmentChipViewModel>(taught.Count + assisted.Count);
+            chips.AddRange(taught.Select(t => new TeacherCourseAssignmentChipViewModel
+            {
+                CourseId = t.CourseId,
+                Code = t.Code,
+                Title = t.Title,
+                AssignmentType = "Instructor",
+                CanGrade = true,
+                ActiveEnrollmentsCount = t.ActiveEnrollmentsCount
+            }));
+            chips.AddRange(assisted.Select(a => new TeacherCourseAssignmentChipViewModel
+            {
+                CourseId = a.CourseId,
+                Code = a.Code,
+                Title = a.Title,
+                AssignmentType = "TA",
+                CanGrade = a.CanGrade,
+                ActiveEnrollmentsCount = a.ActiveEnrollmentsCount
+            }));
+
+            var totalStudents = chips
+                .GroupBy(c => c.CourseId)
+                .Sum(g => g.Max(x => x.ActiveEnrollmentsCount));
+
+            items.Add(new AdminTeacherItemViewModel
+            {
+                Id = u.Id,
+                FullName = u.FullName ?? string.Empty,
+                Email = u.Email ?? string.Empty,
+                UniversityId = u.UniversityId,
+                Role = roleByUserId.TryGetValue(u.Id, out var rName) ? rName : "Teacher",
+                IsActive = u.IsActive,
+                CreatedAt = u.CreatedAt,
+                TaughtCoursesCount = taught.Count,
+                AssistedCoursesCount = assisted.Count,
+                TotalStudentsReached = totalStudents,
+                AssignedCourses = chips
+            });
+        }
+
+        return new AdminTeacherManagementViewModel
+        {
+            Items = items,
+            TotalFaculty = allFacultyIds.Count,
+            TotalTeachers = totalTeachers,
+            TotalAssistants = totalAssistants,
+            ActiveFaculty = activeFaculty,
+            InactiveFaculty = allFacultyIds.Count - activeFaculty,
+            TotalCourseAssignments = totalTaughtAssignments + totalAssistedAssignments,
+            SelectedRole = selectedRole,
+            Search = search?.Trim(),
+            Status = status,
+            Page = normalizedPage,
+            PageSize = normalizedPageSize,
+            FilteredTotalCount = filteredCount
+        };
+    }
+
+    private sealed class TeacherCourseProjection
+    {
+        public string UserId { get; set; } = string.Empty;
+        public int CourseId { get; set; }
+        public string Code { get; set; } = string.Empty;
+        public string Title { get; set; } = string.Empty;
+        public bool CanGrade { get; set; }
+        public int ActiveEnrollmentsCount { get; set; }
+    }
+
+    public async Task<AdminAcademicOverviewViewModel> GetAcademicOverviewAsync()
+    {
+        var categories = await _context.Categories
+            .AsNoTracking()
+            .OrderBy(c => c.Name)
+            .Select(c => new AcademicCategoryItemViewModel
+            {
+                Id = c.Id,
+                Name = c.Name,
+                MajorsCount = c.Majors.Count,
+                CoursesCount = c.Majors.SelectMany(m => m.Courses).Count()
+            })
+            .ToListAsync();
+
+        var majors = await _context.Majors
+            .AsNoTracking()
+            .OrderBy(m => m.Category.Name)
+            .ThenBy(m => m.Code)
+            .Select(m => new AcademicMajorItemViewModel
+            {
+                Id = m.Id,
+                Code = m.Code,
+                Name = m.Name,
+                CategoryId = m.CategoryId,
+                CategoryName = m.Category.Name,
+                CoursesCount = m.Courses.Count
+            })
+            .ToListAsync();
+
+        var semesters = await _context.Semesters
+            .AsNoTracking()
+            .OrderByDescending(s => s.IsCurrent)
+            .ThenByDescending(s => s.StartDate)
+            .Select(s => new AcademicSemesterItemViewModel
+            {
+                Id = s.Id,
+                Code = s.Code,
+                Name = s.Name,
+                StartDate = s.StartDate,
+                EndDate = s.EndDate,
+                IsCurrent = s.IsCurrent,
+                CoursesCount = s.Courses.Count
+            })
+            .ToListAsync();
+
+        var courses = await _context.Courses
+            .AsNoTracking()
+            .OrderBy(c => c.Code)
+            .Select(c => new AcademicCurriculumCourseItemViewModel
+            {
+                CourseId = c.Id,
+                Code = c.Code,
+                Title = c.Title,
+                TeacherName = c.Teacher != null ? c.Teacher.FullName : "Unassigned",
+                TeacherAvatar = c.Teacher != null ? c.Teacher.Avatar : null,
+                MajorCode = c.Major != null ? c.Major.Code : "GEN",
+                MajorName = c.Major != null ? c.Major.Name : "General",
+                SemesterCode = c.Semester != null ? c.Semester.Code : "TERM",
+                SemesterName = c.Semester != null ? c.Semester.Name : "N/A",
+                Status = c.Status,
+                ChaptersCount = c.Chapters.Count,
+                EnrollmentsCount = c.Enrollments.Count
+            })
+            .ToListAsync();
+
+        var totalChapters = courses.Sum(c => c.ChaptersCount);
+
+        return new AdminAcademicOverviewViewModel
+        {
+            TotalCategories = categories.Count,
+            TotalMajors = majors.Count,
+            TotalSemesters = semesters.Count,
+            TotalCourses = courses.Count,
+            PublishedCourses = courses.Count(c => c.Status == CourseStatus.Published),
+            TotalChapters = totalChapters,
+            CurrentSemester = semesters.FirstOrDefault(s => s.IsCurrent),
+            Categories = categories,
+            Majors = majors,
+            Semesters = semesters,
+            Courses = courses
+        };
+    }
+
+    public async Task<AdminExamQuizOverviewViewModel> GetExamQuizOverviewAsync(
+        string? search = null,
+        int? courseId = null,
+        string? status = null,
+        int page = 1,
+        int pageSize = 20)
+    {
+        var normalizedPageSize = Math.Clamp(pageSize, 1, 100);
+        var normalizedPage = Math.Max(1, page);
+        var selectedStatus = status switch
+        {
+            "Published" => "Published",
+            "Draft" => "Draft",
+            "NeedsGrading" => "NeedsGrading",
+            _ => "All"
+        };
+
+        var stats = await _context.Quizzes
+            .AsNoTracking()
+            .Select(q => new
+            {
+                q.IsPublished,
+                QuestionsCount = q.Questions.Count,
+                SubmissionsCount = q.Submissions.Count,
+                PassedCount = q.Submissions.Count(s => s.IsPassed),
+                PendingCount = q.Submissions.Count(s => s.RequiresManualGrading && !s.IsManualGradingCompleted)
+            })
+            .ToListAsync();
+
+        var totalQuizzes = stats.Count;
+        var publishedQuizzes = stats.Count(x => x.IsPublished);
+        var draftQuizzes = totalQuizzes - publishedQuizzes;
+        var needsGradingQuizzes = stats.Count(x => x.PendingCount > 0);
+        var totalQuestions = stats.Sum(x => x.QuestionsCount);
+        var totalSubmissions = stats.Sum(x => x.SubmissionsCount);
+        var totalPassed = stats.Sum(x => x.PassedCount);
+        var pendingManualGradingCount = stats.Sum(x => x.PendingCount);
+        var overallPassRate = totalSubmissions > 0
+            ? (int)Math.Round((double)totalPassed / totalSubmissions * 100)
+            : 0;
+
+        var availableCourses = await _context.Courses
+            .AsNoTracking()
+            .OrderBy(c => c.Code)
+            .Select(c => new ExamCourseFilterOptionViewModel
+            {
+                CourseId = c.Id,
+                Code = c.Code,
+                Title = c.Title
+            })
+            .ToListAsync();
+
+        var query = _context.Quizzes.AsNoTracking().AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(q =>
+                q.CourseItem.Title.ToLower().Contains(term) ||
+                q.CourseItem.Chapter.Title.ToLower().Contains(term) ||
+                q.CourseItem.Chapter.Course.Title.ToLower().Contains(term) ||
+                q.CourseItem.Chapter.Course.Code.ToLower().Contains(term));
+        }
+
+        if (courseId.HasValue && courseId.Value > 0)
+        {
+            query = query.Where(q => q.CourseItem.Chapter.CourseId == courseId.Value);
+        }
+
+        if (selectedStatus == "Published")
+        {
+            query = query.Where(q => q.IsPublished);
+        }
+        else if (selectedStatus == "Draft")
+        {
+            query = query.Where(q => !q.IsPublished);
+        }
+        else if (selectedStatus == "NeedsGrading")
+        {
+            query = query.Where(q => q.Submissions.Any(s => s.RequiresManualGrading && !s.IsManualGradingCompleted));
+        }
+
+        var filteredCount = await query.CountAsync();
+        var totalPages = Math.Max(1, (int)Math.Ceiling((double)filteredCount / normalizedPageSize));
+        if (normalizedPage > totalPages)
+        {
+            normalizedPage = totalPages;
+        }
+
+        var items = await query
+            .OrderByDescending(q => q.Submissions.Count(s => s.RequiresManualGrading && !s.IsManualGradingCompleted))
+            .ThenBy(q => q.CourseItem.Chapter.Course.Code)
+            .ThenBy(q => q.CourseItem.Position)
+            .Skip((normalizedPage - 1) * normalizedPageSize)
+            .Take(normalizedPageSize)
+            .Select(q => new AdminExamQuizItemViewModel
+            {
+                QuizId = q.Id,
+                CourseItemId = q.CourseItemId,
+                Title = q.CourseItem.Title,
+                ChapterTitle = q.CourseItem.Chapter.Title,
+                CourseId = q.CourseItem.Chapter.CourseId,
+                CourseCode = q.CourseItem.Chapter.Course.Code,
+                CourseTitle = q.CourseItem.Chapter.Course.Title,
+                TeacherName = q.CourseItem.Chapter.Course.Teacher != null
+                    ? q.CourseItem.Chapter.Course.Teacher.FullName
+                    : "Unassigned",
+                IsPublished = q.IsPublished,
+                TimeLimitMinutes = q.TimeLimitMinutes,
+                MaxAttempts = q.MaxAttempts,
+                PassingScore = q.PassingScore,
+                QuestionsCount = q.Questions.Count,
+                SubmissionsCount = q.Submissions.Count,
+                PassedCount = q.Submissions.Count(s => s.IsPassed),
+                PendingGradingCount = q.Submissions.Count(s => s.RequiresManualGrading && !s.IsManualGradingCompleted),
+                AverageScore = q.Submissions.Any() ? q.Submissions.Average(s => s.Score) : 0.0
+            })
+            .ToListAsync();
+
+        return new AdminExamQuizOverviewViewModel
+        {
+            TotalQuizzes = totalQuizzes,
+            PublishedQuizzes = publishedQuizzes,
+            DraftQuizzes = draftQuizzes,
+            NeedsGradingQuizzes = needsGradingQuizzes,
+            TotalQuestions = totalQuestions,
+            TotalSubmissions = totalSubmissions,
+            PendingManualGradingCount = pendingManualGradingCount,
+            OverallPassRatePercent = overallPassRate,
+            Search = search?.Trim(),
+            CourseId = courseId,
+            SelectedStatus = selectedStatus,
+            Page = normalizedPage,
+            PageSize = normalizedPageSize,
+            FilteredTotalCount = filteredCount,
+            AvailableCourses = availableCourses,
+            Items = items
+        };
+    }
 }

@@ -1,14 +1,14 @@
 @functions {
     bool IsActiveRoute(string routePath, string[]? altPaths = null)
     {
-        var path = Context.Request.Path.Value?.ToLower() ?? "";
-        if (string.IsNullOrEmpty(path) || path == "/" || path == "/admin" || path == "/admin/index")
+        var path = (Context.Request.Path.Value ?? string.Empty).TrimEnd('/').ToLowerInvariant();
+        if (string.IsNullOrEmpty(path) || path == "/admin" || path == "/admin/index" || path == "/admin/dashboard")
         {
-            return routePath.Equals("/admin/dashboard", StringComparison.OrdinalIgnoreCase);
+            return routePath.Equals("/Admin/Dashboard", StringComparison.OrdinalIgnoreCase);
         }
 
-        var r = routePath.ToLower();
-        if (path == r || (r != "/admin/dashboard" && path.StartsWith(r)))
+        var r = routePath.TrimEnd('/').ToLowerInvariant();
+        if (path == r || path.StartsWith(r + "/"))
         {
             return true;
         }
@@ -17,8 +17,8 @@
         {
             foreach (var alt in altPaths)
             {
-                var a = alt.ToLower();
-                if (path == a || path.StartsWith(a))
+                var a = alt.TrimEnd('/').ToLowerInvariant();
+                if (path == a || path.StartsWith(a + "/"))
                 {
                     return true;
                 }
@@ -49,7 +49,7 @@
     <!-- Navigation Menu (All 13 Existing Items Preserved in Exact Order) -->
     <nav class="admin-sidebar-menu" id="adminSidebarNav" aria-label="Administration Portal Navigation">
         <!-- Group 1: Command Center -->
-        <a href="/Admin/Dashboard" class="admin-nav-item @(IsActiveRoute("/Admin/Dashboard", new[] { "/admin", "/admin/index" }) ? "active" : "")" title="Dashboard" data-bs-toggle="tooltip" data-bs-placement="right">
+        <a href="/Admin/Dashboard" class="admin-nav-item @(IsActiveRoute("/Admin/Dashboard") ? "active" : "")" title="Dashboard" data-bs-toggle="tooltip" data-bs-placement="right">
             <div class="admin-nav-icon-tile"><i class="bi bi-grid-fill" aria-hidden="true"></i></div>
             <span class="admin-nav-label">Dashboard</span>
         </a>
@@ -58,7 +58,7 @@
         <div class="admin-sidebar-divider" aria-hidden="true"></div>
 
         <!-- Group 2: Academic Management -->
-        <a href="/Admin/Academic" class="admin-nav-item @(IsActiveRoute("/Admin/Academic", new[] { "/academic/curriculum", "/academic/chapter" }) ? "active" : "")" title="Academic Management" data-bs-toggle="tooltip" data-bs-placement="right">
+        <a href="/Admin/Academic" class="admin-nav-item @(IsActiveRoute("/Admin/Academic", new[] { "/academic/curriculum", "/academic/chapter", "/academic/category", "/academic/major", "/academic/semester" }) ? "active" : "")" title="Academic Management" data-bs-toggle="tooltip" data-bs-placement="right">
             <div class="admin-nav-icon-tile"><i class="bi bi-mortarboard-fill" aria-hidden="true"></i></div>
             <span class="admin-nav-label">Academic Management</span>
         </a>
@@ -70,7 +70,7 @@
             <div class="admin-nav-icon-tile"><i class="bi bi-folder2-open" aria-hidden="true"></i></div>
             <span class="admin-nav-label">File Management</span>
         </a>
-        <a href="/Admin/Exams" class="admin-nav-item @(IsActiveRoute("/Admin/Exams") ? "active" : "")" title="Exam & Quiz" data-bs-toggle="tooltip" data-bs-placement="right">
+        <a href="/Admin/Exams" class="admin-nav-item @(IsActiveRoute("/Admin/Exams", new[] { "/academic/quizquestions" }) ? "active" : "")" title="Exam & Quiz" data-bs-toggle="tooltip" data-bs-placement="right">
             <div class="admin-nav-icon-tile"><i class="bi bi-clipboard-check-fill" aria-hidden="true"></i></div>
             <span class="admin-nav-label">Exam &amp; Quiz</span>
         </a>

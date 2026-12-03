@@ -68,6 +68,8 @@ public class EnrollmentController : Controller
                 FullName = s.FullName,
                 Email = s.Email ?? string.Empty,
                 UniversityId = s.UniversityId,
+                Avatar = s.Avatar,
+                IsActive = s.IsActive,
                 EnrolledCoursesCount = studentEnrollmentCounts.TryGetValue(s.Id, out var count) ? count : 0
             }).ToList()
         };

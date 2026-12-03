@@ -1,0 +1,363 @@
+@model AUBDigitalAcademy.Models.ViewModels.AdminTeacherManagementViewModel
+@{
+    ViewData["Title"] = "Teacher Management";
+    ViewData["ActivePage"] = "Teachers";
+    var selectedRole = Model.SelectedRole ?? "All";
+    var statusQuery = Model.Status.HasValue ? Model.Status.Value.ToString().ToLowerInvariant() : null;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+    <style>
+        .faculty-avatar {
+            width: 40px;
+            height: 40px;
+            font-size: 1rem;
+            flex-shrink: 0;
+        }
+        .faculty-avatar-teacher {
+            background-color: rgba(13, 110, 253, 0.12);
+            color: #0d6efd;
+            border-color: rgba(13, 110, 253, 0.28) !important;
+        }
+        [data-bs-theme="dark"] .faculty-avatar-teacher {
+            background-color: rgba(59, 130, 246, 0.2);
+            color: #60a5fa;
+            border-color: rgba(96, 165, 250, 0.35) !important;
+        }
+        .faculty-avatar-ta {
+            background-color: #e0e7ff;
+            color: #4338ca;
+            border-color: #c7d2fe !important;
+        }
+        [data-bs-theme="dark"] .faculty-avatar-ta {
+            background-color: rgba(99, 102, 241, 0.2);
+            color: #a5b4fc;
+            border-color: rgba(165, 180, 252, 0.35) !important;
+        }
+        .faculty-badge-ta {
+            background-color: #e0e7ff;
+            color: #4338ca;
+            border-color: #c7d2fe !important;
+        }
+        [data-bs-theme="dark"] .faculty-badge-ta {
+            background-color: rgba(99, 102, 241, 0.18);
+            color: #a5b4fc;
+            border-color: rgba(165, 180, 252, 0.35) !important;
+        }
+        .faculty-course-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.25rem 0.55rem;
+            border-radius: 6px;
+            font-size: 0.76rem;
+            font-weight: 500;
+            background: var(--aub-gray-100, #f1f5f9);
+            border: 1px solid var(--aub-gray-200, #e2e8f0);
+            color: var(--aub-gray-800, #1e293b);
+            text-decoration: none;
+        }
+        [data-bs-theme="dark"] .faculty-course-chip {
+            background: #24263b;
+            border-color: #363854;
+            color: #e2e8f0;
+        }
+        .faculty-course-chip-code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-weight: 700;
+            color: var(--aub-navy, #003366);
+        }
+        [data-bs-theme="dark"] .faculty-course-chip-code {
+            color: #60a5fa;
+        }
+    </style>
+}
+
+<div class="container-fluid p-0">
+    <!-- Page Header -->
+    <div class="admin-page-header">
+        <div>
+            <div class="d-inline-flex align-items-center gap-2 text-primary fw-bold text-uppercase small mb-1" style="letter-spacing: 0.05em;">
+                <i class="bi bi-person-badge-fill"></i>
+                <span>Faculty &amp; Teaching Operations</span>
+            </div>
+            <h1 class="admin-page-title">Teacher Management</h1>
+            <p class="admin-page-subtitle">Manage lead instructors, teaching assistants, course assignments, and instructional workload.</p>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <a asp-controller="Admin" asp-action="Payroll" class="btn btn-outline-secondary btn-sm px-3 d-inline-flex align-items-center gap-1">
+                <i class="bi bi-cash-coin"></i>
+                <span>Teacher Payroll</span>
+            </a>
+            <a asp-controller="Academic" asp-action="Course" class="btn btn-outline-primary btn-sm px-3 d-inline-flex align-items-center gap-1">
+                <i class="bi bi-journal-bookmark"></i>
+                <span>Course Management</span>
+            </a>
+            <a asp-controller="User" asp-action="Create" asp-route-role="Teacher" class="btn btn-primary btn-sm px-3 shadow-sm d-inline-flex align-items-center gap-1 fw-semibold">
+                <i class="bi bi-person-plus-fill"></i>
+                <span>Add Teacher</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Faculty KPI Summary -->
+    <div class="admin-kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-icon-wrap bg-primary-subtle text-primary">
+                <i class="bi bi-person-badge"></i>
+            </div>
+            <div class="kpi-info">
+                <span class="kpi-label">Total Faculty</span>
+                <span class="kpi-value">@Model.TotalFaculty</span>
+                <span class="kpi-subtext">@Model.ActiveFaculty active · @Model.InactiveFaculty inactive</span>
+            </div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-icon-wrap bg-info-subtle text-info">
+                <i class="bi bi-mortarboard-fill"></i>
+            </div>
+            <div class="kpi-info">
+                <span class="kpi-label">Lead Instructors</span>
+                <span class="kpi-value">@Model.TotalTeachers</span>
+                <span class="kpi-subtext">Primary course owners</span>
+            </div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-icon-wrap faculty-badge-ta border">
+                <i class="bi bi-person-workspace"></i>
+            </div>
+            <div class="kpi-info">
+                <span class="kpi-label">Teaching Assistants</span>
+                <span class="kpi-value">@Model.TotalAssistants</span>
+                <span class="kpi-subtext">Delegated grading &amp; support</span>
+            </div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-icon-wrap bg-success-subtle text-success">
+                <i class="bi bi-diagram-3-fill"></i>
+            </div>
+            <div class="kpi-info">
+                <span class="kpi-label">Course Assignments</span>
+                <span class="kpi-value">@Model.TotalCourseAssignments</span>
+                <span class="kpi-subtext">Active taught &amp; TA links</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Directory Card -->
+    <div class="course-table-card">
+        <!-- Faculty Role Tabs -->
+        <div class="course-segment-tabs">
+            <a asp-controller="Admin" asp-action="Teachers" asp-route-role="All" asp-route-search="@Model.Search" asp-route-status="@statusQuery"
+               class="course-segment-tab text-decoration-none @(selectedRole == "All" ? "active" : "")">
+                <i class="bi bi-people"></i>
+                <span>All Faculty</span>
+                <span class="tab-count">@Model.TotalFaculty</span>
+            </a>
+            <a asp-controller="Admin" asp-action="Teachers" asp-route-role="Teacher" asp-route-search="@Model.Search" asp-route-status="@statusQuery"
+               class="course-segment-tab text-decoration-none @(selectedRole == "Teacher" ? "active" : "")">
+                <i class="bi bi-person-badge"></i>
+                <span>Lead Teachers</span>
+                <span class="tab-count">@Model.TotalTeachers</span>
+            </a>
+            <a asp-controller="Admin" asp-action="Teachers" asp-route-role="Assistance" asp-route-search="@Model.Search" asp-route-status="@statusQuery"
+               class="course-segment-tab text-decoration-none @(selectedRole == "Assistance" ? "active" : "")">
+                <i class="bi bi-person-workspace"></i>
+                <span>Teaching Assistants</span>
+                <span class="tab-count">@Model.TotalAssistants</span>
+            </a>
+        </div>
+
+        <!-- Filter Bar -->
+        <div class="course-filter-bar">
+            <form asp-controller="Admin" asp-action="Teachers" method="get" class="row g-2 w-100 align-items-center m-0">
+                <input type="hidden" name="role" value="@selectedRole" />
+                <div class="col-12 col-md-6">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text"><i class="bi bi-search text-muted"></i></span>
+                        <input type="text" name="search" value="@Model.Search" class="form-control"
+                               placeholder="Search faculty by name, email, or University ID..." />
+                    </div>
+                </div>
+                <div class="col-12 col-sm-6 col-md-3">
+                    <select name="status" class="form-select form-select-sm" aria-label="Filter by account status">
+                        <option value="" selected="@(Model.Status == null)">All Account Statuses</option>
+                        <option value="true" selected="@(Model.Status == true)">Active Faculty Only</option>
+                        <option value="false" selected="@(Model.Status == false)">Inactive Faculty Only</option>
+                    </select>
+                </div>
+                <div class="col-12 col-sm-6 col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm flex-grow-1 fw-medium">
+                        <i class="bi bi-funnel me-1"></i> Filter
+                    </button>
+                    @if (!string.IsNullOrWhiteSpace(Model.Search) || Model.Status.HasValue || selectedRole != "All")
+                    {
+                        <a asp-controller="Admin" asp-action="Teachers" class="btn btn-outline-secondary btn-sm" title="Reset filters">
+                            <i class="bi bi-arrow-counterclockwise"></i>
+                        </a>
+                    }
+                </div>
+            </form>
+        </div>
+
+        <!-- Faculty Workload Table -->
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-4" style="min-width: 240px;">Faculty Member</th>
+                        <th style="min-width: 130px;">Role</th>
+                        <th style="min-width: 280px;">Assigned Courses</th>
+                        <th style="min-width: 150px;">Teaching Load</th>
+                        <th style="min-width: 110px;">Status</th>
+                        <th class="pe-4 text-end" style="width: 130px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Items.Any())
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center py-5">
+                                <div class="py-3">
+                                    <i class="bi bi-person-badge fs-1 text-muted d-block mb-2 opacity-50"></i>
+                                    <h5 class="fw-bold text-body mb-1">No faculty members found</h5>
+                                    <p class="text-muted small mb-3">No teachers or teaching assistants match your current filters.</p>
+                                    <a asp-controller="User" asp-action="Create" asp-route-role="Teacher" class="btn btn-sm btn-primary">
+                                        <i class="bi bi-person-plus me-1"></i> Add Teacher Account
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var item in Model.Items)
+                        {
+                            var initial = string.IsNullOrWhiteSpace(item.FullName) ? "F" : item.FullName.Substring(0, 1).ToUpperInvariant();
+                            var isTeacher = item.Role == "Teacher";
+                            <tr>
+                                <td class="ps-4">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold border faculty-avatar @(isTeacher ? "faculty-avatar-teacher" : "faculty-avatar-ta")">
+                                            @initial
+                                        </div>
+                                        <div>
+                                            <a asp-controller="User" asp-action="Details" asp-route-id="@item.Id"
+                                               class="fw-semibold text-body text-decoration-none d-block">
+                                                @item.FullName
+                                            </a>
+                                            <div class="small text-muted">@item.Email</div>
+                                            @if (!string.IsNullOrWhiteSpace(item.UniversityId))
+                                            {
+                                                <span class="badge bg-secondary-subtle text-body border font-monospace mt-1" style="font-size: 0.7rem;">
+                                                    @item.UniversityId
+                                                </span>
+                                            }
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    @if (isTeacher)
+                                    {
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">
+                                            <i class="bi bi-person-badge me-1"></i> Teacher
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge border px-2 py-1 faculty-badge-ta">
+                                            <i class="bi bi-person-workspace me-1"></i> Assistance
+                                        </span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (item.AssignedCourses.Any())
+                                    {
+                                        <div class="d-flex flex-wrap gap-1">
+                                            @foreach (var chip in item.AssignedCourses.Take(4))
+                                            {
+                                                <span class="faculty-course-chip" title="@chip.Title (@chip.AssignmentType)">
+                                                    <span class="faculty-course-chip-code">@chip.Code</span>
+                                                    <span class="text-truncate" style="max-width: 130px;">@chip.Title</span>
+                                                    @if (chip.AssignmentType == "TA")
+                                                    {
+                                                        <span class="badge bg-secondary-subtle text-body" style="font-size: 0.65rem;">
+                                                            @(chip.CanGrade ? "TA · Grade" : "TA")
+                                                        </span>
+                                                    }
+                                                </span>
+                                            }
+                                            @if (item.AssignedCourses.Count > 4)
+                                            {
+                                                <span class="faculty-course-chip text-muted">+@(item.AssignedCourses.Count - 4) more</span>
+                                            }
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small fst-italic">No course assignments yet</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="small fw-semibold text-body">
+                                        @if (item.TaughtCoursesCount > 0)
+                                        {
+                                            <span>@item.TaughtCoursesCount taught</span>
+                                        }
+                                        @if (item.TaughtCoursesCount > 0 && item.AssistedCoursesCount > 0)
+                                        {
+                                            <span class="text-muted"> · </span>
+                                        }
+                                        @if (item.AssistedCoursesCount > 0)
+                                        {
+                                            <span>@item.AssistedCoursesCount assisted</span>
+                                        }
+                                        @if (item.TaughtCoursesCount == 0 && item.AssistedCoursesCount == 0)
+                                        {
+                                            <span class="text-muted">Unassigned</span>
+                                        }
+                                    </div>
+                                    <div class="small text-muted">@item.TotalStudentsReached active learner(s)</div>
+                                </td>
+                                <td>
+                                    @if (item.IsActive)
+                                    {
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+                                            <i class="bi bi-check-circle-fill me-1"></i> Active
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">
+                                            <i class="bi bi-slash-circle me-1"></i> Inactive
+                                        </span>
+                                    }
+                                </td>
+                                <td class="pe-4 text-end">
+                                    <div class="d-inline-flex gap-1">
+                                        <a asp-controller="User" asp-action="Details" asp-route-id="@item.Id"
+                                           class="btn btn-sm btn-outline-secondary" title="View Faculty Profile">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+                                        <a asp-controller="User" asp-action="Edit" asp-route-id="@item.Id"
+                                           class="btn btn-sm btn-outline-primary" title="Edit Account">
+                                            <i class="bi bi-pencil"></i>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (ViewBag.Pagination is AUBDigitalAcademy.Models.ViewModels.PaginationViewModel pagination)
+        {
+            <div class="p-3 border-top">
+                <partial name="_PaginationPartial" model="pagination" />
+            </div>
+        }
+    </div>
+</div>

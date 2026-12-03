@@ -1,0 +1,440 @@
+@model AUBDigitalAcademy.Models.ViewModels.AdminExamQuizOverviewViewModel
+@{
+    ViewData["Title"] = "Exam & Quiz Management";
+    ViewData["ActivePage"] = "Exams";
+    var selectedStatus = Model.SelectedStatus ?? "All";
+    var paginationModel = ViewBag.Pagination as AUBDigitalAcademy.Models.ViewModels.PaginationViewModel;
+    var hasActiveFilters = !string.IsNullOrWhiteSpace(Model.Search) || Model.CourseId.HasValue || selectedStatus != "All";
+    var rowNum = paginationModel != null ? (paginationModel.Page - 1) * paginationModel.PageSize : 0;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
+    <style>
+        .exam-hero-header {
+            position: relative;
+            overflow: hidden;
+            border-radius: 16px;
+            padding: 1.35rem 1.6rem;
+            margin-bottom: 1.25rem;
+            background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 55%, #eef2ff 100%);
+            border: 1px solid #dbeafe;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        [data-bs-theme="dark"] .exam-hero-header {
+            background: radial-gradient(circle at 82% 20%, rgba(59, 130, 246, 0.25), transparent 55%),
+                        radial-gradient(circle at 12% 90%, rgba(99, 102, 241, 0.16), transparent 50%),
+                        linear-gradient(135deg, #0b1120 0%, #111a36 100%);
+            border-color: rgba(59, 130, 246, 0.22);
+        }
+        .exam-hero-icon {
+            width: 54px;
+            height: 54px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.6rem;
+            color: #ffffff;
+            background: linear-gradient(135deg, #3b82f6 0%, #4f46e5 100%);
+            box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);
+            flex-shrink: 0;
+        }
+        .exam-badge-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            padding: 0.2rem 0.65rem;
+            border-radius: 999px;
+            background: rgba(37, 99, 235, 0.12);
+            color: #1d4ed8;
+            border: 1px solid rgba(37, 99, 235, 0.24);
+        }
+        [data-bs-theme="dark"] .exam-badge-pill {
+            background: rgba(59, 130, 246, 0.18);
+            color: #93c5fd;
+            border-color: rgba(96, 165, 250, 0.3);
+        }
+
+        /* 4 KPI Cards */
+        .exam-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.25rem;
+        }
+        @@media (max-width: 1199.98px) {
+            .exam-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @@media (max-width: 575.98px) {
+            .exam-kpi-grid { grid-template-columns: 1fr; }
+        }
+        .exam-kpi-card {
+            border-radius: 14px;
+            padding: 1.1rem 1.2rem;
+            border: 1px solid transparent;
+            display: flex;
+            align-items: center;
+            gap: 0.9rem;
+            transition: transform 0.16s ease;
+        }
+        .exam-kpi-card:hover { transform: translateY(-2px); }
+        .exam-kpi-icon {
+            width: 46px;
+            height: 46px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            color: #ffffff;
+            flex-shrink: 0;
+        }
+        .exam-kpi-blue { background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); border-color: #bfdbfe; }
+        .exam-kpi-blue .exam-kpi-icon { background: linear-gradient(135deg, #3b82f6, #2563eb); }
+        .exam-kpi-purple { background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%); border-color: #ddd6fe; }
+        .exam-kpi-purple .exam-kpi-icon { background: linear-gradient(135deg, #8b5cf6, #7c3aed); }
+        .exam-kpi-green { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); border-color: #a7f3d0; }
+        .exam-kpi-green .exam-kpi-icon { background: linear-gradient(135deg, #22c55e, #16a34a); }
+        .exam-kpi-amber { background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%); border-color: #fed7aa; }
+        .exam-kpi-amber .exam-kpi-icon { background: linear-gradient(135deg, #f97316, #ea580c); }
+
+        [data-bs-theme="dark"] .exam-kpi-blue { background: linear-gradient(135deg, rgba(37, 99, 235, 0.25), rgba(15, 23, 42, 0.92)); border-color: rgba(59, 130, 246, 0.35); }
+        [data-bs-theme="dark"] .exam-kpi-purple { background: linear-gradient(135deg, rgba(139, 92, 246, 0.26), rgba(15, 23, 42, 0.92)); border-color: rgba(167, 139, 250, 0.35); }
+        [data-bs-theme="dark"] .exam-kpi-green { background: linear-gradient(135deg, rgba(16, 185, 129, 0.24), rgba(15, 23, 42, 0.92)); border-color: rgba(52, 211, 153, 0.32); }
+        [data-bs-theme="dark"] .exam-kpi-amber { background: linear-gradient(135deg, rgba(234, 88, 12, 0.24), rgba(15, 23, 42, 0.92)); border-color: rgba(249, 115, 22, 0.35); }
+
+        .exam-kpi-label { font-size: 0.74rem; font-weight: 600; color: #475569; }
+        [data-bs-theme="dark"] .exam-kpi-label { color: #cbd5e1; }
+        .exam-kpi-val { font-size: 1.6rem; font-weight: 800; line-height: 1.1; color: #0f172a; margin: 0.15rem 0; }
+        [data-bs-theme="dark"] .exam-kpi-val { color: #ffffff; }
+        .exam-kpi-sub { font-size: 0.74rem; color: #64748b; }
+        [data-bs-theme="dark"] .exam-kpi-sub { color: #94a3b8; }
+
+        /* Filter & Table Shells */
+        .exam-shell-card {
+            background: var(--bs-body-bg, #ffffff);
+            border: 1px solid var(--bs-border-color, #e2e8f0);
+            border-radius: 16px;
+            overflow: hidden;
+        }
+        [data-bs-theme="dark"] .exam-shell-card {
+            background: #121728;
+            border-color: #252b45;
+        }
+        .exam-pill-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 0.9rem;
+        }
+        .exam-pill-tab {
+            border-radius: 10px;
+            padding: 0.45rem 0.9rem;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--bs-secondary-color, #64748b);
+            background: var(--bs-tertiary-bg, #f1f5f9);
+            border: 1px solid var(--bs-border-color, #e2e8f0);
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            text-decoration: none;
+            transition: all 0.15s ease;
+        }
+        [data-bs-theme="dark"] .exam-pill-tab {
+            background: #171d32;
+            border-color: #28304d;
+            color: #94a3b8;
+        }
+        .exam-pill-tab.active {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important;
+            border-color: transparent !important;
+            color: #ffffff !important;
+            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+        }
+        .exam-tab-count {
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 0.1rem 0.45rem;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.08);
+        }
+        [data-bs-theme="dark"] .exam-tab-count {
+            background: rgba(255, 255, 255, 0.12);
+        }
+        .exam-pill-tab.active .exam-tab-count {
+            background: rgba(255, 255, 255, 0.24);
+            color: #ffffff;
+        }
+    </style>
+}
+
+<div class="container-fluid p-0">
+    <!-- Hero Header -->
+    <div class="exam-hero-header">
+        <div class="d-flex align-items-center gap-3">
+            <div class="exam-hero-icon">
+                <i class="bi bi-clipboard2-check-fill"></i>
+            </div>
+            <div>
+                <div class="mb-1">
+                    <span class="exam-badge-pill">
+                        <i class="bi bi-patch-check-fill"></i> Assessments &amp; Testing
+                    </span>
+                </div>
+                <h1 class="h3 fw-bold text-body mb-1">Exam &amp; Quiz Management</h1>
+                <p class="text-muted small mb-0">Monitor course quizzes, question banks, submission pass rates, and pending manual grading.</p>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a asp-controller="Admin" asp-action="FinalGrades" class="btn btn-outline-primary btn-sm px-3 d-inline-flex align-items-center gap-1">
+                <i class="bi bi-award"></i>
+                <span>Final Grades</span>
+            </a>
+            <a asp-controller="Admin" asp-action="Academic" class="btn btn-primary btn-sm px-3 d-inline-flex align-items-center gap-1 shadow-sm">
+                <i class="bi bi-layers"></i>
+                <span>Course Curriculum</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="exam-kpi-grid">
+        <div class="exam-kpi-card exam-kpi-blue">
+            <div class="exam-kpi-icon">
+                <i class="bi bi-ui-checks-grid"></i>
+            </div>
+            <div>
+                <div class="exam-kpi-label">Total Quizzes</div>
+                <div class="exam-kpi-val">@Model.TotalQuizzes</div>
+                <div class="exam-kpi-sub">@Model.PublishedQuizzes published · @Model.DraftQuizzes draft</div>
+            </div>
+        </div>
+
+        <div class="exam-kpi-card exam-kpi-purple">
+            <div class="exam-kpi-icon">
+                <i class="bi bi-question-circle-fill"></i>
+            </div>
+            <div>
+                <div class="exam-kpi-label">Question Bank</div>
+                <div class="exam-kpi-val">@Model.TotalQuestions</div>
+                <div class="exam-kpi-sub">Configured quiz questions</div>
+            </div>
+        </div>
+
+        <div class="exam-kpi-card exam-kpi-green">
+            <div class="exam-kpi-icon">
+                <i class="bi bi-check2-all"></i>
+            </div>
+            <div>
+                <div class="exam-kpi-label">Quiz Attempts</div>
+                <div class="exam-kpi-val">@Model.TotalSubmissions</div>
+                <div class="exam-kpi-sub">@Model.OverallPassRatePercent% overall pass rate</div>
+            </div>
+        </div>
+
+        <div class="exam-kpi-card exam-kpi-amber">
+            <div class="exam-kpi-icon">
+                <i class="bi bi-pencil-square"></i>
+            </div>
+            <div>
+                <div class="exam-kpi-label">Needs Manual Grading</div>
+                <div class="exam-kpi-val">@Model.PendingManualGradingCount</div>
+                <div class="exam-kpi-sub">Across @Model.NeedsGradingQuizzes quiz(zes)</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter Toolbar -->
+    <div class="exam-shell-card p-3 p-md-4 mb-4">
+        <div class="exam-pill-tabs">
+            <a asp-controller="Admin" asp-action="Exams" asp-route-status="All" asp-route-courseId="@Model.CourseId" asp-route-search="@Model.Search"
+               class="exam-pill-tab @(selectedStatus == "All" ? "active" : "")">
+                <i class="bi bi-grid"></i>
+                <span>All Quizzes</span>
+                <span class="exam-tab-count">@Model.TotalQuizzes</span>
+            </a>
+            <a asp-controller="Admin" asp-action="Exams" asp-route-status="Published" asp-route-courseId="@Model.CourseId" asp-route-search="@Model.Search"
+               class="exam-pill-tab @(selectedStatus == "Published" ? "active" : "")">
+                <i class="bi bi-check-circle"></i>
+                <span>Published</span>
+                <span class="exam-tab-count">@Model.PublishedQuizzes</span>
+            </a>
+            <a asp-controller="Admin" asp-action="Exams" asp-route-status="Draft" asp-route-courseId="@Model.CourseId" asp-route-search="@Model.Search"
+               class="exam-pill-tab @(selectedStatus == "Draft" ? "active" : "")">
+                <i class="bi bi-file-earmark-text"></i>
+                <span>Draft</span>
+                <span class="exam-tab-count">@Model.DraftQuizzes</span>
+            </a>
+            <a asp-controller="Admin" asp-action="Exams" asp-route-status="NeedsGrading" asp-route-courseId="@Model.CourseId" asp-route-search="@Model.Search"
+               class="exam-pill-tab @(selectedStatus == "NeedsGrading" ? "active" : "")">
+                <i class="bi bi-hourglass-split"></i>
+                <span>Needs Grading</span>
+                <span class="exam-tab-count">@Model.NeedsGradingQuizzes</span>
+            </a>
+        </div>
+
+        <form method="get" asp-controller="Admin" asp-action="Exams" class="row g-2 align-items-center">
+            <input type="hidden" name="status" value="@selectedStatus" />
+            <div class="col-12 col-md-5 col-lg-6">
+                <div class="input-group">
+                    <span class="input-group-text bg-body-tertiary border-end-0 text-muted">
+                        <i class="bi bi-search"></i>
+                    </span>
+                    <input type="text" name="search" value="@Model.Search" class="form-control border-start-0 ps-0 shadow-none"
+                           placeholder="Search quiz title, module, course code, or course title..." />
+                </div>
+            </div>
+            <div class="col-12 col-sm-6 col-md-4 col-lg-4">
+                <select name="courseId" class="form-select shadow-none" aria-label="Filter by course">
+                    <option value="">All Courses</option>
+                    @foreach (var c in Model.AvailableCourses)
+                    {
+                        <option value="@c.CourseId" selected="@(Model.CourseId == c.CourseId)">
+                            @c.Code — @c.Title
+                        </option>
+                    }
+                </select>
+            </div>
+            <div class="col-12 col-sm-6 col-md-3 col-lg-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-grow-1 fw-semibold d-inline-flex align-items-center justify-content-center gap-1">
+                    <i class="bi bi-funnel-fill"></i>
+                    <span>Filter</span>
+                </button>
+                @if (hasActiveFilters)
+                {
+                    <a asp-controller="Admin" asp-action="Exams" class="btn btn-outline-secondary" title="Reset filters">
+                        <i class="bi bi-arrow-counterclockwise"></i>
+                    </a>
+                }
+            </div>
+        </form>
+    </div>
+
+    <!-- Quizzes Table -->
+    <div class="exam-shell-card shadow-sm mb-4">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-4" style="width: 52px;">#</th>
+                        <th style="min-width: 230px;">Quiz / Assessment</th>
+                        <th style="min-width: 210px;">Course</th>
+                        <th style="min-width: 170px;">Rules</th>
+                        <th class="text-center">Questions</th>
+                        <th style="min-width: 180px;">Attempts &amp; Performance</th>
+                        <th class="text-center">Status</th>
+                        <th class="pe-4 text-end" style="min-width: 190px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Items.Any())
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center py-5">
+                                <i class="bi bi-clipboard2-x fs-1 text-muted d-block mb-2 opacity-50"></i>
+                                <h5 class="fw-bold text-body mb-1">No quizzes found</h5>
+                                <p class="text-muted small mb-3">No assessments match your current filters, or create a quiz inside any course curriculum.</p>
+                                <a asp-controller="Academic" asp-action="Course" class="btn btn-sm btn-primary">
+                                    <i class="bi bi-journal-text me-1"></i> Open Course Catalog
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var item in Model.Items)
+                        {
+                            rowNum++;
+                            <tr>
+                                <td class="ps-4 text-muted fw-semibold">@rowNum</td>
+                                <td>
+                                    <div class="fw-semibold text-body">@item.Title</div>
+                                    <div class="small text-muted">
+                                        <i class="bi bi-layers me-1"></i> @item.ChapterTitle
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2 mb-1">
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace">@item.CourseCode</span>
+                                        <span class="small fw-semibold text-body text-truncate" style="max-width: 170px;">@item.CourseTitle</span>
+                                    </div>
+                                    <div class="small text-muted">
+                                        <i class="bi bi-person-video3 me-1"></i> @item.TeacherName
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="small text-body">
+                                        <i class="bi bi-stopwatch text-muted me-1"></i> @item.TimeLimitMinutes min &bull; @item.MaxAttempts attempts
+                                    </div>
+                                    <div class="small text-muted">Pass score: @item.PassingScore.ToString("0.#")%</div>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-primary rounded-pill px-2">@item.QuestionsCount</span>
+                                </td>
+                                <td>
+                                    <div class="small fw-semibold text-body">
+                                        @item.SubmissionsCount attempt(s)
+                                        @if (item.SubmissionsCount > 0)
+                                        {
+                                            <span class="text-muted fw-normal"> &bull; @item.PassRatePercent% pass (avg @item.AverageScore.ToString("0.0")%)</span>
+                                        }
+                                    </div>
+                                    @if (item.PendingGradingCount > 0)
+                                    {
+                                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle mt-1">
+                                            <i class="bi bi-exclamation-circle me-1"></i> @item.PendingGradingCount pending manual grade
+                                        </span>
+                                    }
+                                </td>
+                                <td class="text-center">
+                                    @if (item.IsPublished)
+                                    {
+                                        <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-2 py-1 d-inline-flex align-items-center gap-1">
+                                            <span class="dash-live-dot" style="width: 5px; height: 5px;"></span>
+                                            <span>Published</span>
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary-subtle text-secondary border rounded-pill px-2 py-1">Draft</span>
+                                    }
+                                </td>
+                                <td class="pe-4 text-end">
+                                    <div class="d-inline-flex gap-1">
+                                        <a asp-controller="Academic" asp-action="QuizQuestions" asp-route-id="@item.QuizId"
+                                           class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" title="Manage Quiz Questions">
+                                            <i class="bi bi-list-check"></i>
+                                            <span>Questions</span>
+                                        </a>
+                                        <a asp-controller="Academic" asp-action="Curriculum" asp-route-id="@item.CourseId"
+                                           class="btn btn-sm btn-outline-secondary" title="Open Course Curriculum">
+                                            <i class="bi bi-diagram-3"></i>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (paginationModel != null)
+        {
+            <div class="p-3 border-top">
+                <partial name="_PaginationPartial" model="paginationModel" />
+            </div>
+        }
+    </div>
+</div>

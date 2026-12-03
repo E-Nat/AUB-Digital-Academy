@@ -2,27 +2,538 @@
 @{
     ViewData["Title"] = "Enrollment Management";
     ViewData["ActivePage"] = "Enrollments";
+    var selectedStudentLookup = Model.AllStudents.FirstOrDefault(s => s.Id == Model.SelectedStudentId);
+    var selectedInitial = string.IsNullOrWhiteSpace(Model.StudentName) ? "S" : Model.StudentName.Substring(0, 1).ToUpperInvariant();
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+    <style>
+        /* Enrollment Page Theme Tokens (Light + Dark) */
+        .enroll-hero-header {
+            position: relative;
+            overflow: hidden;
+            border-radius: 16px;
+            padding: 1.4rem 1.6rem;
+            margin-bottom: 1.25rem;
+            background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 55%, #eef2ff 100%);
+            border: 1px solid #dbeafe;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        [data-bs-theme="dark"] .enroll-hero-header {
+            background: radial-gradient(circle at 85% 20%, rgba(59, 130, 246, 0.25), transparent 55%),
+                        radial-gradient(circle at 15% 90%, rgba(99, 102, 241, 0.16), transparent 50%),
+                        linear-gradient(135deg, #0b1120 0%, #111a33 100%);
+            border-color: rgba(59, 130, 246, 0.22);
+        }
+        .enroll-hero-icon {
+            width: 54px;
+            height: 54px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.6rem;
+            color: #ffffff;
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);
+            flex-shrink: 0;
+        }
+        .enroll-hero-title {
+            font-size: 1.55rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: #0f172a;
+            margin-bottom: 0.2rem;
+        }
+        [data-bs-theme="dark"] .enroll-hero-title {
+            color: #f8fafc;
+        }
+        .enroll-hero-subtitle {
+            font-size: 0.88rem;
+            color: #475569;
+            margin-bottom: 0;
+        }
+        [data-bs-theme="dark"] .enroll-hero-subtitle {
+            color: #94a3b8;
+        }
+        .enroll-cta-btn {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            border: none;
+            color: #ffffff !important;
+            border-radius: 10px;
+            padding: 0.58rem 1.15rem;
+            font-weight: 600;
+            font-size: 0.9rem;
+            box-shadow: 0 6px 18px rgba(37, 99, 235, 0.35);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .enroll-cta-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 22px rgba(37, 99, 235, 0.45);
+        }
+
+        /* 3 Gradient KPI Cards */
+        .enroll-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.25rem;
+        }
+        @@media (max-width: 991.98px) {
+            .enroll-kpi-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .enroll-kpi-card {
+            position: relative;
+            overflow: hidden;
+            border-radius: 14px;
+            padding: 1.2rem 1.35rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            border: 1px solid transparent;
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+        .enroll-kpi-card:hover {
+            transform: translateY(-2px);
+        }
+        .enroll-kpi-blue {
+            background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+            border-color: #bfdbfe;
+        }
+        .enroll-kpi-green {
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+            border-color: #a7f3d0;
+        }
+        .enroll-kpi-purple {
+            background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%);
+            border-color: #ddd6fe;
+        }
+        [data-bs-theme="dark"] .enroll-kpi-blue {
+            background: linear-gradient(135deg, rgba(37, 99, 235, 0.28) 0%, rgba(15, 23, 42, 0.92) 85%);
+            border-color: rgba(59, 130, 246, 0.35);
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.35);
+        }
+        [data-bs-theme="dark"] .enroll-kpi-green {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.25) 0%, rgba(15, 23, 42, 0.92) 85%);
+            border-color: rgba(52, 211, 153, 0.32);
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.35);
+        }
+        [data-bs-theme="dark"] .enroll-kpi-purple {
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.28) 0%, rgba(15, 23, 42, 0.92) 85%);
+            border-color: rgba(167, 139, 250, 0.35);
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.35);
+        }
+        .enroll-kpi-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.35rem;
+            flex-shrink: 0;
+        }
+        .enroll-kpi-blue .enroll-kpi-icon {
+            background: #2563eb;
+            color: #ffffff;
+            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+        }
+        .enroll-kpi-green .enroll-kpi-icon {
+            background: #10b981;
+            color: #ffffff;
+            box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+        }
+        .enroll-kpi-purple .enroll-kpi-icon {
+            background: #7c3aed;
+            color: #ffffff;
+            box-shadow: 0 4px 14px rgba(124, 58, 237, 0.35);
+        }
+        [data-bs-theme="dark"] .enroll-kpi-blue .enroll-kpi-icon {
+            background: rgba(219, 234, 254, 0.92);
+            color: #1d4ed8;
+        }
+        [data-bs-theme="dark"] .enroll-kpi-green .enroll-kpi-icon {
+            background: rgba(209, 250, 229, 0.92);
+            color: #047857;
+        }
+        [data-bs-theme="dark"] .enroll-kpi-purple .enroll-kpi-icon {
+            background: rgba(237, 233, 254, 0.92);
+            color: #6d28d9;
+        }
+        .enroll-kpi-label {
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: #475569;
+        }
+        [data-bs-theme="dark"] .enroll-kpi-label {
+            color: #cbd5e1;
+        }
+        .enroll-kpi-value {
+            font-size: 1.85rem;
+            font-weight: 800;
+            line-height: 1.1;
+            color: #0f172a;
+            margin: 0.2rem 0;
+        }
+        [data-bs-theme="dark"] .enroll-kpi-value {
+            color: #ffffff;
+        }
+        .enroll-kpi-sub {
+            font-size: 0.78rem;
+            color: #475569;
+        }
+        [data-bs-theme="dark"] .enroll-kpi-sub {
+            color: #94a3b8;
+        }
+        .enroll-kpi-watermark {
+            position: absolute;
+            right: 1rem;
+            bottom: 0.45rem;
+            font-size: 3.1rem;
+            opacity: 0.09;
+            pointer-events: none;
+        }
+        [data-bs-theme="dark"] .enroll-kpi-watermark {
+            opacity: 0.14;
+            color: #ffffff;
+        }
+
+        /* Combined Searchable Student Selector Bar */
+        .enroll-selector-bar {
+            background: var(--bs-body-bg, #ffffff);
+            border: 1px solid var(--bs-border-color, #e2e8f0);
+            border-radius: 14px;
+            padding: 0.75rem 1rem;
+            margin-bottom: 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            position: relative;
+            z-index: 25;
+        }
+        [data-bs-theme="dark"] .enroll-selector-bar {
+            background: #14182b;
+            border-color: #252b45;
+        }
+        @@media (max-width: 767.98px) {
+            .enroll-selector-bar {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 0.55rem;
+            }
+        }
+        .enroll-selector-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--bs-secondary-color, #64748b);
+            white-space: nowrap;
+        }
+        [data-bs-theme="dark"] .enroll-selector-label {
+            color: #cbd5e1;
+        }
+        .enroll-combobox {
+            position: relative;
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+        .enroll-combobox-trigger {
+            width: 100%;
+            min-height: 44px;
+            border-radius: 10px;
+            border: 1px solid var(--bs-border-color, #cbd5e1);
+            background: var(--bs-tertiary-bg, #f8fafc);
+            padding: 0.35rem 0.85rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            cursor: pointer;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        [data-bs-theme="dark"] .enroll-combobox-trigger {
+            background: #0d1120;
+            border-color: #2c3454;
+            color: #f1f5f9;
+        }
+        .enroll-combobox.is-open .enroll-combobox-trigger,
+        .enroll-combobox-trigger:focus-within {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22);
+        }
+        .enroll-combobox-display {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            min-width: 0;
+            flex: 1 1 auto;
+        }
+        .enroll-combobox.is-open .enroll-combobox-display {
+            display: none;
+        }
+        .enroll-combobox-input-wrap {
+            display: none;
+            align-items: center;
+            gap: 0.55rem;
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+        .enroll-combobox.is-open .enroll-combobox-input-wrap {
+            display: flex;
+        }
+        .enroll-combobox-input {
+            width: 100%;
+            border: none;
+            outline: none;
+            background: transparent;
+            color: var(--bs-body-color);
+            font-size: 0.92rem;
+            font-weight: 500;
+            padding: 0.2rem 0;
+        }
+        .enroll-combobox-input::placeholder {
+            color: var(--bs-secondary-color, #94a3b8);
+        }
+        .enroll-mini-avatar {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            object-fit: cover;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.78rem;
+            font-weight: 700;
+            background: rgba(59, 130, 246, 0.16);
+            color: #3b82f6;
+            border: 1px solid rgba(59, 130, 246, 0.32);
+            flex-shrink: 0;
+        }
+        .enroll-combobox-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            right: 0;
+            max-height: 320px;
+            overflow-y: auto;
+            border-radius: 12px;
+            border: 1px solid var(--bs-border-color, #cbd5e1);
+            background: var(--bs-body-bg, #ffffff);
+            box-shadow: 0 16px 40px rgba(15, 23, 42, 0.2);
+            padding: 0.35rem;
+            z-index: 1060;
+        }
+        [data-bs-theme="dark"] .enroll-combobox-menu {
+            background: #13182b;
+            border-color: #2f3859;
+            box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+        }
+        .enroll-combobox.is-open .enroll-combobox-menu {
+            display: block;
+        }
+        .enroll-student-option {
+            width: 100%;
+            border: none;
+            background: transparent;
+            text-align: left;
+            padding: 0.55rem 0.75rem;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            color: var(--bs-body-color);
+            transition: background-color 0.12s ease;
+        }
+        .enroll-student-option:hover,
+        .enroll-student-option.is-highlighted {
+            background: rgba(59, 130, 246, 0.12);
+        }
+        .enroll-student-option.is-selected {
+            background: rgba(59, 130, 246, 0.18);
+            border: 1px solid rgba(59, 130, 246, 0.35);
+        }
+        .enroll-option-meta {
+            font-size: 0.78rem;
+            color: var(--bs-secondary-color, #64748b);
+        }
+        [data-bs-theme="dark"] .enroll-option-meta {
+            color: #94a3b8;
+        }
+
+        /* Selected Student Hero Banner */
+        .enroll-student-banner {
+            position: relative;
+            overflow: hidden;
+            border-radius: 16px;
+            padding: 1.35rem 1.5rem;
+            margin-bottom: 1.25rem;
+            color: #ffffff;
+            background: radial-gradient(circle at 82% 20%, rgba(129, 140, 248, 0.35), transparent 50%),
+                        linear-gradient(125deg, #1d4ed8 0%, #3b82f6 52%, #4f46e5 100%);
+            box-shadow: 0 10px 28px rgba(37, 99, 235, 0.25);
+        }
+        .enroll-banner-avatar {
+            width: 68px;
+            height: 68px;
+            border-radius: 50%;
+            border: 3px solid rgba(255, 255, 255, 0.85);
+            background: rgba(255, 255, 255, 0.18);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.65rem;
+            font-weight: 700;
+            color: #ffffff;
+            object-fit: cover;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.25);
+            flex-shrink: 0;
+        }
+        .enroll-banner-btn {
+            background: rgba(15, 23, 42, 0.32);
+            border: 1px solid rgba(255, 255, 255, 0.32);
+            color: #ffffff !important;
+            border-radius: 10px;
+            padding: 0.55rem 1.05rem;
+            font-weight: 600;
+            font-size: 0.88rem;
+            backdrop-filter: blur(8px);
+            transition: background-color 0.15s ease;
+        }
+        .enroll-banner-btn:hover {
+            background: rgba(15, 23, 42, 0.48);
+        }
+
+        /* Enrolled Courses Container + View Switcher */
+        .enroll-courses-shell {
+            border-radius: 16px;
+            border: 1px solid var(--bs-border-color, #e2e8f0);
+            background: var(--bs-body-bg, #ffffff);
+            overflow: hidden;
+        }
+        [data-bs-theme="dark"] .enroll-courses-shell {
+            background: #121728;
+            border-color: #252b45;
+        }
+        .enroll-courses-header {
+            padding: 0.9rem 1.25rem;
+            border-bottom: 1px solid var(--bs-border-color, #e2e8f0);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+        }
+        [data-bs-theme="dark"] .enroll-courses-header {
+            border-bottom-color: #252b45;
+            background: rgba(255, 255, 255, 0.02);
+        }
+        .enroll-view-toggle {
+            display: inline-flex;
+            border-radius: 10px;
+            padding: 0.2rem;
+            background: var(--bs-tertiary-bg, #f1f5f9);
+            border: 1px solid var(--bs-border-color, #e2e8f0);
+            gap: 0.2rem;
+        }
+        [data-bs-theme="dark"] .enroll-view-toggle {
+            background: #0d1120;
+            border-color: #252b45;
+        }
+        .enroll-view-toggle-btn {
+            border: none;
+            background: transparent;
+            color: var(--bs-secondary-color, #64748b);
+            width: 34px;
+            height: 30px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.15s ease;
+        }
+        .enroll-view-toggle-btn.active {
+            background: #2563eb;
+            color: #ffffff;
+        }
+
+        /* Empty Dashed Box */
+        .enroll-empty-dashed {
+            margin: 1.25rem;
+            padding: 2.75rem 1.5rem;
+            border-radius: 14px;
+            border: 1.5px dashed var(--bs-border-color, #cbd5e1);
+            text-align: center;
+            background: var(--bs-tertiary-bg, #f8fafc);
+        }
+        [data-bs-theme="dark"] .enroll-empty-dashed {
+            border-color: #303a5e;
+            background: rgba(15, 23, 42, 0.5);
+        }
+        .enroll-empty-illustration {
+            width: 82px;
+            height: 64px;
+            margin: 0 auto 1rem;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 16px;
+            background: radial-gradient(circle, rgba(59, 130, 246, 0.25) 0%, transparent 72%);
+        }
+
+        /* Course Grid Card */
+        .enroll-course-card {
+            border-radius: 14px;
+            border: 1px solid var(--bs-border-color, #e2e8f0);
+            background: var(--bs-body-bg, #ffffff);
+            padding: 1.15rem;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: transform 0.15s ease, border-color 0.15s ease;
+        }
+        [data-bs-theme="dark"] .enroll-course-card {
+            background: #171d33;
+            border-color: #27304f;
+        }
+        .enroll-course-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(59, 130, 246, 0.45);
+        }
+    </style>
 }
 
 <div class="container-fluid p-0">
-    <!-- Page Header -->
-    <div class="admin-page-header">
-        <div>
-            <h1 class="admin-page-title">Enrollment Management</h1>
-            <p class="admin-page-subtitle">Manage student course enrollments, registrations, and academic schedules.</p>
+    <!-- Hero Page Header -->
+    <div class="enroll-hero-header">
+        <div class="d-flex align-items-center gap-3">
+            <div class="enroll-hero-icon">
+                <i class="bi bi-mortarboard-fill"></i>
+            </div>
+            <div>
+                <h1 class="enroll-hero-title">Enrollment Management</h1>
+                <p class="enroll-hero-subtitle">Manage student course enrollments, registrations, and academic schedules.</p>
+            </div>
         </div>
         @if (!string.IsNullOrEmpty(Model.SelectedStudentId))
         {
-            <div class="d-flex align-items-center gap-2">
-                <button class="btn btn-primary-aub d-inline-flex align-items-center gap-2 shadow-sm" data-bs-toggle="modal" data-bs-target="#enrollCourseModal" type="button" id="openEnrollModalBtn">
-                    <i class="bi bi-plus-lg"></i>
-                    <span>Enroll in Course</span>
-                </button>
-            </div>
+            <button class="btn enroll-cta-btn d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#enrollCourseModal" type="button" id="openEnrollModalBtn">
+                <i class="bi bi-plus-lg"></i>
+                <span>Enroll in Course</span>
+            </button>
         }
     </div>
 
@@ -44,85 +555,155 @@
         </div>
     }
 
-    <!-- KPI Summary Cards -->
-    <div class="admin-kpi-grid mb-4">
-        <div class="kpi-card">
-            <div class="kpi-icon-wrap" style="background:#EFF6FF;color:#2563EB;">
+    <!-- 3 Gradient KPI Summary Cards -->
+    <div class="enroll-kpi-grid">
+        <div class="enroll-kpi-card enroll-kpi-blue">
+            <div class="enroll-kpi-icon">
                 <i class="bi bi-people-fill"></i>
             </div>
-            <div class="kpi-info">
-                <span class="kpi-label">Total Students</span>
-                <div class="kpi-value">@Model.TotalStudentsCount</div>
-                <span class="kpi-subtext">Registered in academy</span>
+            <div class="position-relative" style="z-index: 1;">
+                <div class="enroll-kpi-label">Total Students</div>
+                <div class="enroll-kpi-value">@Model.TotalStudentsCount</div>
+                <div class="enroll-kpi-sub">Registered in academy</div>
             </div>
+            <i class="bi bi-people-fill enroll-kpi-watermark"></i>
         </div>
 
-        <div class="kpi-card">
-            <div class="kpi-icon-wrap" style="background:#ECFDF5;color:#059669;">
+        <div class="enroll-kpi-card enroll-kpi-green">
+            <div class="enroll-kpi-icon">
                 <i class="bi bi-mortarboard-fill"></i>
             </div>
-            <div class="kpi-info">
-                <span class="kpi-label">Active Enrollments</span>
-                <div class="kpi-value">@Model.TotalActiveEnrollmentsCount</div>
-                <span class="kpi-subtext">Across all courses</span>
+            <div class="position-relative" style="z-index: 1;">
+                <div class="enroll-kpi-label">Active Enrollments</div>
+                <div class="enroll-kpi-value">@Model.TotalActiveEnrollmentsCount</div>
+                <div class="enroll-kpi-sub">Across all courses</div>
             </div>
+            <i class="bi bi-book-half enroll-kpi-watermark"></i>
         </div>
 
-        <div class="kpi-card">
-            <div class="kpi-icon-wrap" style="background:#F5F3FF;color:#7C3AED;">
-                <i class="bi bi-journal-check"></i>
+        <div class="enroll-kpi-card enroll-kpi-purple">
+            <div class="enroll-kpi-icon">
+                <i class="bi bi-file-earmark-text-fill"></i>
             </div>
-            <div class="kpi-info">
-                <span class="kpi-label">Student Courses</span>
-                <div class="kpi-value">@Model.SelectedStudentEnrollmentCount</div>
-                <span class="kpi-subtext">For selected student</span>
+            <div class="position-relative" style="z-index: 1;">
+                <div class="enroll-kpi-label">Student Courses</div>
+                <div class="enroll-kpi-value">@Model.SelectedStudentEnrollmentCount</div>
+                <div class="enroll-kpi-sub">@(Model.SelectedStudentEnrollmentCount == 0 ? "No courses selected" : "For selected student")</div>
             </div>
+            <i class="bi bi-grid-fill enroll-kpi-watermark"></i>
         </div>
     </div>
 
-    <!-- Student Selection & Filter Card -->
-    <div class="course-table-card mb-4 p-3 bg-body border rounded-3 shadow-sm">
-        <div class="row align-items-center g-3">
-            <div class="col-md-3">
-                <label for="studentSelector" class="form-label small fw-bold text-secondary mb-1">
-                    <i class="bi bi-person-badge me-1 text-primary"></i> Select Student:
-                </label>
-            </div>
-            <div class="col-md-9">
-                <div class="d-flex align-items-center gap-2">
-                    <select id="studentSelector" class="form-select" onchange="if(this.value) window.location.href = '/Enrollment?studentId=' + this.value;">
-                        @if (Model.AllStudents.Count == 0)
+    <!-- Combined Searchable Student Selector Bar -->
+    <div class="enroll-selector-bar">
+        <label class="enroll-selector-label" for="studentSearchInput" id="studentSelectorLabel">
+            <i class="bi bi-person-fill text-primary"></i>
+            <span>Select Student:</span>
+        </label>
+
+        <input type="hidden" id="studentSelector" value="@Model.SelectedStudentId" />
+
+        <div class="enroll-combobox" id="studentCombobox">
+            <div class="enroll-combobox-trigger" id="studentComboboxTrigger" role="combobox" aria-expanded="false" aria-controls="studentComboboxMenu" aria-labelledby="studentSelectorLabel" tabindex="0">
+                <!-- Display when closed -->
+                <div class="enroll-combobox-display">
+                    @if (selectedStudentLookup != null)
+                    {
+                        @if (!string.IsNullOrWhiteSpace(selectedStudentLookup.Avatar))
                         {
-                            <option value="">No students found in system</option>
+                            <img src="@selectedStudentLookup.Avatar" alt="@selectedStudentLookup.FullName" class="enroll-mini-avatar" />
                         }
                         else
                         {
-                            @foreach (var student in Model.AllStudents)
-                            {
-                                if (student.Id == Model.SelectedStudentId)
+                            <span class="enroll-mini-avatar">@selectedInitial</span>
+                        }
+                        <span class="fw-medium text-truncate">
+                            @selectedStudentLookup.FullName (@(selectedStudentLookup.UniversityId ?? selectedStudentLookup.Email)) — @selectedStudentLookup.EnrolledCoursesCount @(selectedStudentLookup.EnrolledCoursesCount == 1 ? "Course" : "Courses")
+                        </span>
+                    }
+                    else
+                    {
+                        <span class="text-muted">Search &amp; select a student by ID, name, or email...</span>
+                    }
+                </div>
+
+                <!-- Inline search input when opened -->
+                <div class="enroll-combobox-input-wrap">
+                    <i class="bi bi-search text-primary"></i>
+                    <input type="text"
+                           id="studentSearchInput"
+                           class="enroll-combobox-input"
+                           placeholder="Search student by ID, name, or email..."
+                           autocomplete="off" />
+                </div>
+
+                <div class="d-flex align-items-center gap-2 text-muted">
+                    <span class="small d-none d-sm-inline opacity-75" style="font-size: 0.75rem;">Search</span>
+                    <i class="bi bi-chevron-down" id="studentComboboxChevron"></i>
+                </div>
+            </div>
+
+            <div class="enroll-combobox-menu" id="studentComboboxMenu" role="listbox">
+                @if (Model.AllStudents.Count == 0)
+                {
+                    <div class="p-3 text-center text-muted small">No students found in system</div>
+                }
+                else
+                {
+                    foreach (var student in Model.AllStudents)
+                    {
+                        var stuInitial = string.IsNullOrWhiteSpace(student.FullName) ? "S" : student.FullName.Substring(0, 1).ToUpperInvariant();
+                        var isSelected = student.Id == Model.SelectedStudentId;
+                        var searchBlob = $"{student.FullName} {student.UniversityId ?? string.Empty} {student.Email}".ToLowerInvariant();
+                        <button type="button"
+                                class="enroll-student-option @(isSelected ? "is-selected" : "")"
+                                role="option"
+                                aria-selected="@(isSelected ? "true" : "false")"
+                                data-student-id="@student.Id"
+                                data-search="@searchBlob">
+                            <div class="d-flex align-items-center gap-2 min-width-0">
+                                @if (!string.IsNullOrWhiteSpace(student.Avatar))
                                 {
-                                    <option value="@student.Id" selected="selected">
-                                        @student.FullName (@(student.UniversityId ?? student.Email)) — @student.EnrolledCoursesCount Courses
-                                    </option>
+                                    <img src="@student.Avatar" alt="@student.FullName" class="enroll-mini-avatar" />
                                 }
                                 else
                                 {
-                                    <option value="@student.Id">
-                                        @student.FullName (@(student.UniversityId ?? student.Email)) — @student.EnrolledCoursesCount Courses
-                                    </option>
+                                    <span class="enroll-mini-avatar">@stuInitial</span>
                                 }
-                            }
-                        }
-                    </select>
-                </div>
+                                <div class="min-width-0">
+                                    <div class="fw-semibold text-truncate">@student.FullName</div>
+                                    <div class="enroll-option-meta text-truncate">
+                                        @if (!string.IsNullOrWhiteSpace(student.UniversityId))
+                                        {
+                                            <span class="font-monospace fw-semibold">@student.UniversityId</span>
+                                            <span> &bull; </span>
+                                        }
+                                        <span>@student.Email</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill">
+                                    @student.EnrolledCoursesCount @(student.EnrolledCoursesCount == 1 ? "Course" : "Courses")
+                                </span>
+                                @if (isSelected)
+                                {
+                                    <i class="bi bi-check-lg text-primary"></i>
+                                }
+                            </div>
+                        </button>
+                    }
+                    <div id="studentSearchEmptyState" class="p-3 text-center text-muted small d-none">
+                        No students match your search.
+                    </div>
+                }
             </div>
         </div>
     </div>
 
     @if (string.IsNullOrEmpty(Model.SelectedStudentId))
     {
-        <!-- Empty System State -->
-        <div class="course-table-card text-center p-5 bg-body border rounded-3 shadow-sm">
+        <div class="enroll-courses-shell text-center p-5">
             <i class="bi bi-people fs-1 text-muted d-block mb-3 opacity-50"></i>
             <h5 class="fw-bold text-body mb-1">No Students Found</h5>
             <p class="text-muted small mb-0">Register student accounts in User Management to manage course enrollments.</p>
@@ -131,90 +712,158 @@
     else
     {
         <!-- Selected Student Profile Banner -->
-        <div class="card border-0 shadow-sm rounded-3 mb-4 overflow-hidden" style="background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%); color: white;">
-            <div class="card-body p-4">
-                <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold shadow-sm" style="width: 56px; height: 56px; background: rgba(255,255,255,0.2); font-size: 1.5rem;">
-                            @(string.IsNullOrEmpty(Model.StudentName) ? "S" : Model.StudentName.Substring(0, 1).ToUpper())
+        <div class="enroll-student-banner">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+                <div class="d-flex align-items-center gap-3">
+                    @if (!string.IsNullOrWhiteSpace(Model.Avatar))
+                    {
+                        <img src="@Model.Avatar" alt="@Model.StudentName" class="enroll-banner-avatar" />
+                    }
+                    else
+                    {
+                        <div class="enroll-banner-avatar">@selectedInitial</div>
+                    }
+                    <div>
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <h4 class="fw-bold mb-0 text-white">@Model.StudentName</h4>
+                            @if (Model.IsActive)
+                            {
+                                <span class="badge rounded-pill px-2 py-1 small" style="background-color: #16a34a; color: #ffffff;">Active</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger rounded-pill px-2 py-1 small text-white">Inactive</span>
+                            }
                         </div>
-                        <div>
-                            <div class="d-flex align-items-center gap-2">
-                                <h4 class="fw-bold mb-0 text-white">@Model.StudentName</h4>
-                                @if (Model.IsActive)
-                                {
-                                    <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1 small">Active</span>
-                                }
-                                else
-                                {
-                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2 py-1 small">Inactive</span>
-                                }
-                            </div>
-                            <div class="d-flex align-items-center gap-3 mt-1 small" style="color: rgba(255,255,255,0.85);">
-                                <span><i class="bi bi-card-text me-1"></i> ID: <strong>@(Model.UniversityId ?? "N/A")</strong></span>
-                                <span><i class="bi bi-envelope me-1"></i> @Model.StudentEmail</span>
-                                <span><i class="bi bi-journal-bookmark me-1"></i> <strong>@Model.SelectedStudentEnrollmentCount</strong> Enrolled Courses</span>
-                            </div>
+                        <div class="d-flex align-items-center flex-wrap gap-3 mt-1 small" style="color: rgba(255,255,255,0.9);">
+                            <span><i class="bi bi-person-vcard me-1"></i> ID: <strong>@(Model.UniversityId ?? "N/A")</strong></span>
+                            <span class="opacity-50 d-none d-sm-inline">|</span>
+                            <span><i class="bi bi-envelope me-1"></i> @Model.StudentEmail</span>
+                            <span class="opacity-50 d-none d-sm-inline">|</span>
+                            <span><i class="bi bi-mortarboard me-1"></i> Enrolled Courses: <strong>@Model.SelectedStudentEnrollmentCount</strong></span>
                         </div>
                     </div>
-                    <div class="d-flex align-items-center gap-2">
-                        <button class="btn btn-light d-inline-flex align-items-center gap-2 shadow-sm text-primary fw-semibold" data-bs-toggle="modal" data-bs-target="#enrollCourseModal" type="button">
-                            <i class="bi bi-plus-circle-fill"></i>
-                            <span>Enroll in Course</span>
-                        </button>
-                    </div>
+                </div>
+                <div>
+                    <button class="btn enroll-banner-btn d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#enrollCourseModal" type="button">
+                        <i class="bi bi-journal-plus"></i>
+                        <span>Enroll in Course</span>
+                    </button>
                 </div>
             </div>
         </div>
 
-        <!-- Enrolled Courses Table Card -->
-        <div class="course-table-card bg-body border rounded-3 shadow-sm overflow-hidden mb-4">
-            <div class="p-3 border-bottom d-flex align-items-center justify-content-between bg-body-tertiary">
+        <!-- Enrolled Courses Card -->
+        <div class="enroll-courses-shell mb-4">
+            <div class="enroll-courses-header">
                 <div class="d-flex align-items-center gap-2">
-                    <i class="bi bi-collection-play-fill text-primary"></i>
+                    <i class="bi bi-book text-primary fs-5"></i>
                     <h6 class="fw-bold mb-0 text-body">Enrolled Courses</h6>
                     <span class="badge bg-primary rounded-pill">@Model.SelectedStudentEnrollmentCount</span>
+                </div>
+                <div class="enroll-view-toggle" role="group" aria-label="Course view layout">
+                    <button type="button" class="enroll-view-toggle-btn active" id="enrollGridViewBtn" title="Grid View">
+                        <i class="bi bi-grid-fill"></i>
+                    </button>
+                    <button type="button" class="enroll-view-toggle-btn" id="enrollListViewBtn" title="List View">
+                        <i class="bi bi-list-ul"></i>
+                    </button>
                 </div>
             </div>
 
             @if (Model.EnrolledCourses.Count == 0)
             {
-                <!-- Clean Empty State -->
-                <div class="p-5 text-center">
-                    <i class="bi bi-journal-x fs-1 d-block mb-3 text-secondary opacity-50"></i>
+                <div class="enroll-empty-dashed">
+                    <div class="enroll-empty-illustration">
+                        <i class="bi bi-book-half fs-1 text-primary"></i>
+                        <i class="bi bi-search position-absolute text-info" style="right: 12px; bottom: 8px; font-size: 1.15rem;"></i>
+                    </div>
                     <h5 class="fw-bold text-body mb-1">This student is not enrolled in any courses yet.</h5>
                     <p class="text-muted small mb-3">Assign this student to academic courses to begin their curriculum tracking.</p>
-                    <button class="btn btn-primary-aub btn-sm shadow-sm" data-bs-toggle="modal" data-bs-target="#enrollCourseModal" type="button">
-                        <i class="bi bi-plus-lg me-1"></i> Enroll in Course
+                    <button class="btn enroll-cta-btn d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#enrollCourseModal" type="button">
+                        <i class="bi bi-plus-lg"></i>
+                        <span>Enroll in Course</span>
                     </button>
                 </div>
             }
             else
             {
-                <div class="table-responsive">
+                <!-- Grid View -->
+                <div id="enrollGridView" class="p-3">
+                    <div class="row g-3">
+                        @foreach (var enrollment in Model.EnrolledCourses)
+                        {
+                            <div class="col-md-6 col-xl-4">
+                                <div class="enroll-course-card">
+                                    <div>
+                                        <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace">@enrollment.CourseCode</span>
+                                            @if (enrollment.HasLearningActivity)
+                                            {
+                                                <span class="badge bg-info-subtle text-info border border-info-subtle">
+                                                    <i class="bi bi-check2-circle me-1"></i> Activity Recorded
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-secondary-subtle text-secondary border">
+                                                    <i class="bi bi-dash-circle me-1"></i> No Activity
+                                                </span>
+                                            }
+                                        </div>
+                                        <h6 class="fw-bold text-body mb-1">@enrollment.CourseTitle</h6>
+                                        <div class="small text-muted mb-2">
+                                            <i class="bi bi-person-video3 me-1"></i> @enrollment.TeacherName
+                                        </div>
+                                    </div>
+                                    <div class="pt-2 border-top d-flex align-items-center justify-content-between gap-2">
+                                        <div class="small text-muted">
+                                            <div>@enrollment.MajorName &bull; @enrollment.SemesterName</div>
+                                            <div>Enrolled @enrollment.EnrolledAt.ToString("MMM dd, yyyy")</div>
+                                        </div>
+                                        <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1 remove-enrollment-btn"
+                                                data-id="@enrollment.EnrollmentId"
+                                                data-course-id="@enrollment.CourseId"
+                                                data-course-title="@enrollment.CourseTitle"
+                                                data-student-name="@Model.StudentName"
+                                                data-student-id="@Model.SelectedStudentId"
+                                                data-has-activity="@(enrollment.HasLearningActivity ? "true" : "false")"
+                                                title="Remove Enrollment">
+                                            <i class="bi bi-trash"></i>
+                                            <span>Remove</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <!-- List View -->
+                <div id="enrollListView" class="table-responsive d-none">
                     <table class="table course-table mb-0 align-middle">
                         <thead>
                             <tr>
-                                <th style="min-width: 260px;">Course</th>
+                                <th class="ps-4" style="min-width: 260px;">Course</th>
                                 <th>Instructor</th>
                                 <th>Academic Unit</th>
                                 <th>Enrolled Date</th>
                                 <th>Learning Activity</th>
-                                <th class="text-end pe-3" style="min-width: 100px;">Actions</th>
+                                <th class="text-end pe-4" style="min-width: 100px;">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach (var enrollment in Model.EnrolledCourses)
                             {
                                 <tr>
-                                    <td>
+                                    <td class="ps-4">
                                         <div class="d-flex align-items-center gap-2">
                                             <div class="course-icon-box bg-body-tertiary text-primary border rounded-2 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
                                                 <i class="bi bi-book"></i>
                                             </div>
                                             <div>
                                                 <div class="fw-bold text-body">@enrollment.CourseTitle</div>
-                                                <span class="badge bg-secondary-subtle text-secondary font-monospace" style="font-size: 0.75rem;">@enrollment.CourseCode</span>
+                                                <span class="badge bg-secondary-subtle text-body font-monospace" style="font-size: 0.75rem;">@enrollment.CourseCode</span>
                                             </div>
                                         </div>
                                     </td>
@@ -245,7 +894,7 @@
                                             </span>
                                         }
                                     </td>
-                                    <td class="text-end pe-3">
+                                    <td class="text-end pe-4">
                                         <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1 remove-enrollment-btn"
                                                 data-id="@enrollment.EnrollmentId"
                                                 data-course-id="@enrollment.CourseId"
@@ -275,7 +924,7 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content shadow-lg border-0">
             <div class="modal-header border-bottom py-3 px-4">
-                <h5 class="modal-title fw-bold text-dark mb-0" id="enrollCourseModalTitle">
+                <h5 class="modal-title fw-bold text-body mb-0" id="enrollCourseModalTitle">
                     <i class="bi bi-person-plus-fill text-primary me-2"></i> Enroll Student in Course
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -287,14 +936,12 @@
                 <input type="hidden" name="returnUrl" value="/Enrollment?studentId=@Model.SelectedStudentId" />
 
                 <div class="modal-body p-4">
-                    <!-- Preselected Student Info -->
-                    <div class="mb-3 p-3 bg-light rounded-3 border">
+                    <div class="mb-3 p-3 bg-body-tertiary rounded-3 border">
                         <label class="form-label small fw-semibold text-secondary mb-1">Student (Preselected)</label>
-                        <div class="fw-bold text-dark fs-6">@Model.StudentName</div>
+                        <div class="fw-bold text-body fs-6">@Model.StudentName</div>
                         <div class="small text-muted">ID: @(Model.UniversityId ?? "N/A") &bull; @Model.StudentEmail</div>
                     </div>
 
-                    <!-- Course Selector -->
                     <div class="mb-3">
                         <label for="courseSelect" class="form-label small fw-bold text-secondary mb-1">
                             Select Course <span class="text-danger">*</span>
@@ -321,9 +968,9 @@
                     </div>
                 </div>
 
-                <div class="modal-footer border-top p-3 bg-light">
+                <div class="modal-footer border-top p-3 bg-body-tertiary">
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary-aub px-4 shadow-sm" id="confirmEnrollSubmitBtn">
+                    <button type="submit" class="btn btn-primary px-4 shadow-sm" id="confirmEnrollSubmitBtn">
                         <i class="bi bi-check-lg me-1"></i> Enroll Student
                     </button>
                 </div>
@@ -354,8 +1001,8 @@
 
                 <div class="modal-body p-4">
                     <p class="mb-3">Are you sure you want to remove:</p>
-                    <div class="p-3 bg-light border rounded-3 mb-3">
-                        <div class="fw-bold text-dark fs-6" id="removeModalStudentName">Student Name</div>
+                    <div class="p-3 bg-body-tertiary border rounded-3 mb-3">
+                        <div class="fw-bold text-body fs-6" id="removeModalStudentName">Student Name</div>
                         <div class="small text-muted mt-1">From course: <strong class="text-primary" id="removeModalCourseTitle">Course Title</strong></div>
                     </div>
 
@@ -367,7 +1014,7 @@
                     </div>
                 </div>
 
-                <div class="modal-footer border-top p-3 bg-light">
+                <div class="modal-footer border-top p-3 bg-body-tertiary">
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-danger px-4 shadow-sm" id="confirmRemoveSubmitBtn">
                         <i class="bi bi-trash me-1"></i> Remove Enrollment
@@ -381,24 +1028,170 @@
 @section Scripts {
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            // Setup remove buttons to populate confirmation modal
+            // 1. Combined searchable student combobox (ID, Name, Email)
+            const combobox = document.getElementById('studentCombobox');
+            const trigger = document.getElementById('studentComboboxTrigger');
+            const searchInput = document.getElementById('studentSearchInput');
+            const emptyState = document.getElementById('studentSearchEmptyState');
+            const optionButtons = Array.from(document.querySelectorAll('.enroll-student-option'));
+            let highlightedIndex = -1;
+
+            function getVisibleOptions() {
+                return optionButtons.filter(btn => !btn.classList.contains('d-none'));
+            }
+
+            function updateHighlight(index) {
+                const visible = getVisibleOptions();
+                optionButtons.forEach(btn => btn.classList.remove('is-highlighted'));
+                if (visible.length === 0) {
+                    highlightedIndex = -1;
+                    return;
+                }
+                highlightedIndex = Math.max(0, Math.min(index, visible.length - 1));
+                visible[highlightedIndex].classList.add('is-highlighted');
+                visible[highlightedIndex].scrollIntoView({ block: 'nearest' });
+            }
+
+            function filterStudents(term) {
+                const q = (term || '').trim().toLowerCase();
+                let visibleCount = 0;
+                optionButtons.forEach(btn => {
+                    const haystack = btn.getAttribute('data-search') || '';
+                    const matches = !q || haystack.indexOf(q) !== -1;
+                    btn.classList.toggle('d-none', !matches);
+                    if (matches) visibleCount++;
+                });
+                if (emptyState) {
+                    emptyState.classList.toggle('d-none', visibleCount > 0);
+                }
+                updateHighlight(visibleCount > 0 ? 0 : -1);
+            }
+
+            function openCombobox(prefill) {
+                if (!combobox || !trigger || !searchInput) return;
+                combobox.classList.add('is-open');
+                trigger.setAttribute('aria-expanded', 'true');
+                searchInput.value = typeof prefill === 'string' ? prefill : '';
+                filterStudents(searchInput.value);
+                setTimeout(function () {
+                    searchInput.focus();
+                }, 0);
+            }
+
+            function closeCombobox() {
+                if (!combobox || !trigger || !searchInput) return;
+                combobox.classList.remove('is-open');
+                trigger.setAttribute('aria-expanded', 'false');
+                searchInput.value = '';
+                highlightedIndex = -1;
+            }
+
+            function selectStudentOption(btn) {
+                const studentId = btn?.getAttribute('data-student-id');
+                if (studentId) {
+                    window.location.href = '/Enrollment?studentId=' + encodeURIComponent(studentId);
+                }
+            }
+
+            if (trigger && searchInput) {
+                trigger.addEventListener('click', function () {
+                    if (!combobox.classList.contains('is-open')) {
+                        openCombobox('');
+                    }
+                });
+
+                trigger.addEventListener('keydown', function (e) {
+                    if (!combobox.classList.contains('is-open')) {
+                        if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+                            e.preventDefault();
+                            openCombobox('');
+                        } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                            e.preventDefault();
+                            openCombobox(e.key);
+                        }
+                    }
+                });
+
+                searchInput.addEventListener('input', function () {
+                    filterStudents(this.value);
+                });
+
+                searchInput.addEventListener('keydown', function (e) {
+                    const visible = getVisibleOptions();
+                    if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        updateHighlight(highlightedIndex + 1);
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        updateHighlight(highlightedIndex - 1);
+                    } else if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const target = visible[highlightedIndex] || visible[0];
+                        if (target) selectStudentOption(target);
+                    } else if (e.key === 'Escape') {
+                        e.preventDefault();
+                        closeCombobox();
+                        trigger.focus();
+                    }
+                });
+
+                optionButtons.forEach(btn => {
+                    btn.addEventListener('click', function (e) {
+                        e.stopPropagation();
+                        selectStudentOption(this);
+                    });
+                });
+
+                document.addEventListener('click', function (e) {
+                    if (combobox && !combobox.contains(e.target)) {
+                        closeCombobox();
+                    }
+                });
+            }
+
+            // 2. Enrolled Courses Grid / List view toggle
+            const gridBtn = document.getElementById('enrollGridViewBtn');
+            const listBtn = document.getElementById('enrollListViewBtn');
+            const gridView = document.getElementById('enrollGridView');
+            const listView = document.getElementById('enrollListView');
+
+            function setCourseLayout(mode) {
+                if (!gridBtn || !listBtn) return;
+                const isList = mode === 'list';
+                gridBtn.classList.toggle('active', !isList);
+                listBtn.classList.toggle('active', isList);
+                if (gridView && listView) {
+                    gridView.classList.toggle('d-none', isList);
+                    listView.classList.toggle('d-none', !isList);
+                }
+                try {
+                    localStorage.setItem('aub-enroll-layout', mode);
+                } catch { }
+            }
+
+            if (gridBtn && listBtn) {
+                gridBtn.addEventListener('click', function () { setCourseLayout('grid'); });
+                listBtn.addEventListener('click', function () { setCourseLayout('list'); });
+                try {
+                    const savedLayout = localStorage.getItem('aub-enroll-layout');
+                    if (savedLayout === 'list' || savedLayout === 'grid') {
+                        setCourseLayout(savedLayout);
+                    }
+                } catch { }
+            }
+
+            // 3. Setup remove buttons to populate confirmation modal
             const removeButtons = document.querySelectorAll('.remove-enrollment-btn');
             const removeModalEl = document.getElementById('removeEnrollmentModal');
             const removeModal = removeModalEl ? new bootstrap.Modal(removeModalEl) : null;
 
             removeButtons.forEach(btn => {
                 btn.addEventListener('click', function () {
-                    const enrollmentId = this.getAttribute('data-id');
-                    const courseId = this.getAttribute('data-course-id');
-                    const courseTitle = this.getAttribute('data-course-title');
-                    const studentName = this.getAttribute('data-student-name');
-                    const studentId = this.getAttribute('data-student-id');
-
-                    document.getElementById('removeModalEnrollmentId').value = enrollmentId;
-                    document.getElementById('removeModalCourseId').value = courseId;
-                    document.getElementById('removeModalStudentId').value = studentId;
-                    document.getElementById('removeModalStudentName').textContent = studentName;
-                    document.getElementById('removeModalCourseTitle').textContent = courseTitle;
+                    document.getElementById('removeModalEnrollmentId').value = this.getAttribute('data-id');
+                    document.getElementById('removeModalCourseId').value = this.getAttribute('data-course-id');
+                    document.getElementById('removeModalStudentId').value = this.getAttribute('data-student-id');
+                    document.getElementById('removeModalStudentName').textContent = this.getAttribute('data-student-name');
+                    document.getElementById('removeModalCourseTitle').textContent = this.getAttribute('data-course-title');
 
                     if (removeModal) {
                         removeModal.show();

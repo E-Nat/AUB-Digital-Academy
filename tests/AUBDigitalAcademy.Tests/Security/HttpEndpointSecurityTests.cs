@@ -381,4 +381,107 @@ public sealed class HttpEndpointSecurityTests
         Assert.Contains("getSafeNotificationUrl", siteJs, StringComparison.Ordinal);
         Assert.Contains("titleEl.textContent", siteJs, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task AdminTeachers_RendersDedicatedViewAndEnforcesRole_AndUserIndexSupportsDarkMode()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var admin = (await userManager.GetUsersInRoleAsync("Admin")).First();
+        var teacher = (await userManager.GetUsersInRoleAsync("Teacher")).First();
+
+        using var authFactory = CreateTestAuthFactory();
+        using var adminClient = CreateRoleClient(authFactory, admin, "Admin");
+        using var teacherClient = CreateRoleClient(authFactory, teacher, "Teacher");
+
+        // 1. Non-Admin -> 403 Forbidden
+        var forbiddenResp = await teacherClient.GetAsync("/Admin/Teachers");
+        Assert.Equal(HttpStatusCode.Forbidden, forbiddenResp.StatusCode);
+
+        // 2. Admin -> 200 OK directly at /Admin/Teachers (no redirect to /User)
+        var teachersResp = await adminClient.GetAsync("/Admin/Teachers");
+        Assert.Equal(HttpStatusCode.OK, teachersResp.StatusCode);
+        var teachersHtml = await teachersResp.Content.ReadAsStringAsync();
+        Assert.Contains("Teacher Management", teachersHtml, StringComparison.Ordinal);
+        Assert.Contains("Faculty &amp; Teaching Operations", teachersHtml, StringComparison.Ordinal);
+        Assert.Contains("Assigned Courses", teachersHtml, StringComparison.Ordinal);
+
+        // 3. User Management view has dark-mode overrides for stat cards & tabs
+        var usersResp = await adminClient.GetAsync("/User?role=Teacher");
+        Assert.Equal(HttpStatusCode.OK, usersResp.StatusCode);
+        var usersHtml = await usersResp.Content.ReadAsStringAsync();
+        Assert.Contains("[data-bs-theme=\"dark\"] .user-kpi-blue", usersHtml, StringComparison.Ordinal);
+        Assert.Contains("[data-bs-theme=\"dark\"] .user-nav-tabs .nav-link.active", usersHtml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EnrollmentIndex_RendersCombinedStudentSearchCombobox_AndViewToggle()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var admin = (await userManager.GetUsersInRoleAsync("Admin")).First();
+
+        using var authFactory = CreateTestAuthFactory();
+        using var adminClient = CreateRoleClient(authFactory, admin, "Admin");
+
+        var resp = await adminClient.GetAsync("/Enrollment/Index");
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+
+        var html = await resp.Content.ReadAsStringAsync();
+        Assert.Contains("id=\"studentCombobox\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"studentSearchInput\"", html, StringComparison.Ordinal);
+        Assert.Contains("enrollGridViewBtn", html, StringComparison.Ordinal);
+        Assert.Contains("enrollListViewBtn", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AdminAcademic_RendersDedicatedOverviewAndEnforcesRole()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var admin = (await userManager.GetUsersInRoleAsync("Admin")).First();
+        var teacher = (await userManager.GetUsersInRoleAsync("Teacher")).First();
+
+        using var authFactory = CreateTestAuthFactory();
+        using var adminClient = CreateRoleClient(authFactory, admin, "Admin");
+        using var teacherClient = CreateRoleClient(authFactory, teacher, "Teacher");
+
+        var forbiddenResp = await teacherClient.GetAsync("/Admin/Academic");
+        Assert.Equal(HttpStatusCode.Forbidden, forbiddenResp.StatusCode);
+
+        var academicResp = await adminClient.GetAsync("/Admin/Academic");
+        Assert.Equal(HttpStatusCode.OK, academicResp.StatusCode);
+        var html = await academicResp.Content.ReadAsStringAsync();
+        Assert.Contains("Academic Management", html, StringComparison.Ordinal);
+        Assert.Contains("Institutional Structure", html, StringComparison.Ordinal);
+        Assert.Contains("Academic Categories", html, StringComparison.Ordinal);
+        Assert.Contains("Degree Majors", html, StringComparison.Ordinal);
+        Assert.Contains("Course Curriculum Directory", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("href=\"/Admin/Dashboard\" class=\"admin-nav-item active\"", html, StringComparison.Ordinal);
+        Assert.Contains("href=\"/Admin/Academic\" class=\"admin-nav-item active\"", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AdminExams_RendersDedicatedViewAndEnforcesRole()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var admin = (await userManager.GetUsersInRoleAsync("Admin")).First();
+        var teacher = (await userManager.GetUsersInRoleAsync("Teacher")).First();
+
+        using var authFactory = CreateTestAuthFactory();
+        using var adminClient = CreateRoleClient(authFactory, admin, "Admin");
+        using var teacherClient = CreateRoleClient(authFactory, teacher, "Teacher");
+
+        var forbiddenResp = await teacherClient.GetAsync("/Admin/Exams");
+        Assert.Equal(HttpStatusCode.Forbidden, forbiddenResp.StatusCode);
+
+        var examsResp = await adminClient.GetAsync("/Admin/Exams");
+        Assert.Equal(HttpStatusCode.OK, examsResp.StatusCode);
+        var html = await examsResp.Content.ReadAsStringAsync();
+        Assert.Contains("Exam &amp; Quiz Management", html, StringComparison.Ordinal);
+        Assert.Contains("Question Bank", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("href=\"/Admin/Dashboard\" class=\"admin-nav-item active\"", html, StringComparison.Ordinal);
+        Assert.Contains("href=\"/Admin/Exams\" class=\"admin-nav-item active\"", html, StringComparison.Ordinal);
+    }
 }

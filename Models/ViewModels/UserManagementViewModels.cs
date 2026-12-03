@@ -193,3 +193,45 @@ public class UserEnrollmentSummaryViewModel
     public int ProgressPercentage { get; set; }
     public string Status { get; set; } = string.Empty;
 }
+
+public class TeacherCourseAssignmentChipViewModel
+{
+    public int CourseId { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string AssignmentType { get; set; } = "Instructor";
+    public bool CanGrade { get; set; }
+    public int ActiveEnrollmentsCount { get; set; }
+}
+
+public class AdminTeacherItemViewModel
+{
+    public string Id { get; set; } = string.Empty;
+    public string FullName { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string? UniversityId { get; set; }
+    public string Role { get; set; } = "Teacher";
+    public bool IsActive { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public int TaughtCoursesCount { get; set; }
+    public int AssistedCoursesCount { get; set; }
+    public int TotalStudentsReached { get; set; }
+    public List<TeacherCourseAssignmentChipViewModel> AssignedCourses { get; set; } = new();
+}
+
+public class AdminTeacherManagementViewModel
+{
+    public List<AdminTeacherItemViewModel> Items { get; set; } = new();
+    public int TotalFaculty { get; set; }
+    public int TotalTeachers { get; set; }
+    public int TotalAssistants { get; set; }
+    public int ActiveFaculty { get; set; }
+    public int InactiveFaculty { get; set; }
+    public int TotalCourseAssignments { get; set; }
+    public string SelectedRole { get; set; } = "All";
+    public string? Search { get; set; }
+    public bool? Status { get; set; }
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 20;
+    public int FilteredTotalCount { get; set; }
+}

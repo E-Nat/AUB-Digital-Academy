@@ -78,6 +78,8 @@ public class StudentLookupItemViewModel
     public string FullName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string? UniversityId { get; set; }
+    public string? Avatar { get; set; }
+    public bool IsActive { get; set; } = true;
     public int EnrolledCoursesCount { get; set; }
 }
 

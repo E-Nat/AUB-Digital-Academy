@@ -78,15 +78,18 @@ public class UserController : Controller
     }
 
     [HttpGet]
-    public IActionResult Create()
+    public IActionResult Create(string? role = null)
     {
         ViewData["Title"] = "Create New User";
         ViewData["ActivePage"] = "Users";
 
+        var allowedRoles = new[] { "Student", "Teacher", "Assistance", "Admin" };
+        var selectedRole = allowedRoles.FirstOrDefault(r => string.Equals(r, role, StringComparison.OrdinalIgnoreCase)) ?? "Student";
+
         var model = new CreateUserViewModel
         {
             IsActive = true,
-            Role = "Student"
+            Role = selectedRole
         };
         return View(model);
     }
